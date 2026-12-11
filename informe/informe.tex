@@ -9,6 +9,7 @@
 
 \usepackage{graphicx}
 \usepackage{float}
+\usepackage[section]{placeins} % las figuras no cruzan de sección
 \usepackage{caption}
 \usepackage{subcaption}
 
@@ -44,9 +45,16 @@
 \input{tablas/noeleg_info}
 \input{tablas/cap_info}
 
-\title{Grafos y algoritmos - Entrega 2}
+% dirección de la aplicación web desplegada (actualizar si cambia)
+\newcommand{\urlApp}{\url{https://selector-ayudantes.streamlit.app}}
+\newcommand{\urlRepo}{\url{https://github.com/BrunoFigueroa/grafos_algoritmos_entrega2}}
+
+% encabezados de bloque en el índice
+\newcommand{\bloque}[1]{\addtocontents{toc}{\protect\vspace{0.6em}\protect\noindent\protect\textsc{#1}\protect\par\protect\vspace{0.2em}}}
+
+\title{Grafos y algoritmos - Informe final}
 \author{Bruno Figueroa, Paolo Genta, Felipe Aguilera, Cristian Pezoa \\ Profesor: Karol Suchan}
-\date{8 de Noviembre de 2026}
+\date{13 de diciembre de 2026}
 
 \begin{document}
 
@@ -57,9 +65,9 @@
 
     \vspace{1.5cm}
 
-    {\LARGE \textbf{Grafos y algoritmos - Entrega 2}\par}
+    {\LARGE \textbf{Grafos y algoritmos - Informe final}\par}
     \vspace{0.4cm}
-    {\Large Implementación y resultados del selector de ayudantes\par}
+    {\Large Selector de ayudantes con flujo máximo de costo mínimo\par}
 
     \vspace{2cm}
 
@@ -76,7 +84,7 @@
 
     \vfill
 
-    {\large 8 de Noviembre de 2026\par}
+    {\large 13 de diciembre de 2026\par}
 
 \end{titlepage}
 
@@ -86,22 +94,22 @@
 % =====================================================================
 \section{Introducción}
 
-En la Entrega 1 se propuso modelar la asignación de ayudantes de la Escuela de Informática y Telecomunicaciones como un problema de \textbf{flujo máximo de costo mínimo} sobre una red $S \to E \to H \to C \to T$. Las capacidades representan las restricciones duras: el máximo de ayudantías por estudiante, los cupos por sección y la incompatibilidad horaria. Los costos representan las preferencias. El objetivo es lexicográfico: primero cubrir la mayor cantidad posible de cupos y, entre esas soluciones, elegir la de menor costo.
+Cada semestre, la Escuela de Informática y Telecomunicaciones (EIT) de la Universidad Diego Portales debe decidir qué estudiantes ocupan sus unidades de ayudantía de cátedra, corrección y laboratorio. Hoy esa decisión la toma el Secretario Académico en una planilla, unidad por unidad, partiendo del candidato preferido de cada profesor y corrigiendo después a mano los conflictos: alumnos con demasiadas ayudantías, ayudantías que coinciden en horario y unidades sin candidatos elegibles. En 2026-2, 149 alumnos enviaron 1.245 postulaciones para 127 unidades con presupuesto, y el proceso tomó alrededor de un día.
 
-Esta segunda entrega lleva esa propuesta a un prototipo funcional y la evalúa con datos reales del semestre 2026-2. En concreto:
+Este informe presenta el \textbf{selector de ayudantes}, un sistema que resuelve esa asignación de forma global. El problema se modela como un \textbf{flujo máximo de costo mínimo} sobre una red $S \to E \to H \to C \to T$ (estudiantes, bloques horarios, unidades): las capacidades representan las reglas (máximo de ayudantías por alumno, una ayudantía por bloque horario, cupos por unidad) y el costo de cada postulación combina tres preferencias (del profesor, del estudiante y el mérito en la asignatura) más una penalización por inelegibilidad. El objetivo es lexicográfico: primero cubrir la mayor cantidad posible de unidades y, entre esas asignaciones, elegir la de menor costo. El modelo se resuelve con el algoritmo de caminos mínimos sucesivos, implementado desde cero; se evaluó con los datos reales de 2026-2 y se entrega como una \textbf{aplicación web} de uso directo (\urlApp).
 
-\begin{itemize}
-    \item Se levantó el proceso real mediante una entrevista con el Secretario Académico y una encuesta a los ayudantes seleccionados. Este era el ``trabajo futuro inmediato'' comprometido en la Entrega 1 (§9).
-    \item Con esa información y con los datos reales se reescribieron el usuario, el problema y los objetivos, ahora sustentados en cifras de la situación actual (Secciones~\ref{sec:usuario} a~\ref{sec:objetivos}).
-    \item Se construyó la red con las \textbf{1.245 postulaciones reales anonimizadas} y la \textbf{programación académica oficial} del semestre (44 cursos CIT, 113 secciones SAP).
-    \item Se implementó desde cero el algoritmo \textit{Successive Shortest Paths}, elegido tras revisar la literatura (Sección~\ref{sec:literatura}), y se verificó contra una implementación de referencia.
-    \item El modelo se \textbf{simplificó y precisó} respecto de la Entrega 1 (Sección~\ref{sec:cambios}): todas las restricciones duras son capacidades y el único costo está en la arista de postulación; el costo es una combinación convexa de tres preferencias, $aP^O + bP^E + cP^A$ con $a + b + c = 1$; los correctores usan un bloque horario ficticio; y los postulantes no elegibles pueden excluirse o considerarse con distinta relevancia mediante un cuarto peso $d$ en la misma ponderación ($a + b + c + d = 1$); los casos que requieren decisión manual quedan exportados.
-    \item Los parámetros que no vienen en los datos (pesos, umbrales de elegibilidad, ayudantías externas) quedaron como entrada del usuario en un archivo \texttt{parametros.json}. Para este informe se probaron muchas combinaciones y se reportan las más adecuadas (Sección~\ref{sec:resultados}).
-\end{itemize}
+Con los datos de 2026-2, el selector cubre las mismas 127 unidades que el proceso manual, sin topes horarios (el manual tiene \hChoques), con \fNoEleg{} no elegible (el manual usa \hNoEleg) y con mejores posiciones para los alumnos y para el mérito académico, en una fracción de segundo.
 
-El código, los datos y las instrucciones de reproducción se entregan junto a este informe (ver \texttt{README.md}, que además explica cada decisión con su justificación).
+\paragraph{Guía de lectura.} El informe se organiza en tres bloques:
+\begin{enumerate}
+    \item \textbf{Contexto} (Secciones~\ref{sec:usuario}--\ref{sec:objetivos}): quién es el usuario y cómo trabaja hoy, cuál es el problema y cuánto mide en la situación actual, y qué objetivos debe cumplir la solución.
+    \item \textbf{Solución} (Secciones~\ref{sec:datos}--\ref{sec:prototipo}): los datos disponibles y cómo se prepararon, la revisión de modelos y algoritmos que justifica la elección, el modelo implementado y el producto web.
+    \item \textbf{Evaluación} (Secciones~\ref{sec:resultados}--\ref{sec:conclusiones}): siete experimentos que comparan el modelo con el proceso manual y con una alternativa simple, la discusión de sus alcances y las conclusiones y recomendaciones para el Secretario Académico.
+\end{enumerate}
+Los anexos reúnen los parámetros, la evolución del modelo desde la propuesta inicial y las instrucciones de reproducción.
 
 % =====================================================================
+\bloque{I. Contexto}
 \section{Usuario}
 \label{sec:usuario}
 \label{sec:levantamiento}
@@ -146,7 +154,7 @@ Su entorno de trabajo es el siguiente:
 
 \subsection{Stakeholders}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
@@ -168,7 +176,7 @@ Decanato (plataforma) & Integrar la selección a la plataforma y extenderla a la
 
 La Tabla~\ref{tab:hallazgos} resume los criterios que el Secretario aplica y cómo se incorporó cada uno al modelo final.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l}
@@ -205,15 +213,15 @@ La dificultad no está en evaluar a un postulante para una unidad, sino en que l
 
 Los datos del proceso 2026-2 permiten cuantificar el problema (Tabla~\ref{tab:situacion} y Figura~\ref{fig:situacion}).
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
-\input{tablas/situacion}
-\caption{Indicadores de la situación actual, calculados sobre las postulaciones y la asignación reales de 2026-2. La ``asignación por defecto'' es el punto de partida del Secretario: la 1ª prioridad del profesor en cada una de las 127 unidades con presupuesto. La elegibilidad usa el criterio base (promedio y nota del ramo $\geq$ \elegPromMin). Los topes horarios se calculan con el emparejamiento base de la Sección~\ref{sec:unidades}.}
+{\setlength{\tabcolsep}{4pt}\input{tablas/situacion}}
+\caption{Indicadores de la situación actual, calculados sobre las postulaciones y la asignación reales de 2026-2. Cada fila es una cantidad y, cuando corresponde, su porcentaje sobre el total indicado. El segundo grupo simula el punto de partida del Secretario: la 1ª prioridad del profesor en cada una de las 127 unidades con presupuesto. La elegibilidad usa el criterio base (promedio y nota del ramo $\geq$ \elegPromMin). Los topes horarios se calculan con la vinculación base de la Sección~\ref{sec:unidades}.}
 \label{tab:situacion}
 \end{table}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/situacion_actual.pdf}
 \caption{Izquierda: cantidad de postulaciones por alumno; en naranjo, quienes postulan a más ayudantías que el tope. Derecha: ayudantías por alumno si cada unidad tomara a la 1ª prioridad de su profesor; en naranjo, los alumnos sobre el tope, que el Secretario debe corregir a mano.}
@@ -239,15 +247,42 @@ De estas cifras se desprenden cuatro observaciones:
 \end{itemize}
 
 \subsection{Decisiones}
+\label{sec:decisiones}
 
-La decisión es la variable binaria $x_{ij} = 1$ si el alumno $i$ ocupa la unidad $j$. De ella se derivan qué unidades quedan sin cubrir, cuántas ayudantías recibe cada alumno, cuántos no elegibles se usan y en qué posición de cada orden queda cada asignación.
+\paragraph{Decisión operativa: quién ocupa cada unidad.} Para cada postulación del alumno $i$ a la unidad $j$ hay que decidir si se acepta o no, es decir, el valor de la variable binaria
+\[
+    x_{ij} = \begin{cases} 1 & \text{si el alumno } i \text{ ocupa la unidad } j,\\ 0 & \text{si no.}\end{cases}
+\]
+En 2026-2 son 1.245 decisiones de este tipo, una por postulación. No son independientes: aceptar a un alumno en una unidad consume una de sus tres ayudantías posibles y el bloque horario de esa unidad, lo que cambia qué otras unidades puede tomar, y a su vez deja libre o no a otros candidatos. De los valores de $x_{ij}$ se derivan todos los indicadores del problema: qué unidades quedan sin cubrir, cuántas ayudantías recibe cada alumno, si alguno queda con dos ayudantías en el mismo bloque, cuántos no elegibles se usan y en qué posición de las preferencias de cada actor queda cada asignación. Esta es la decisión que toma el modelo.
+
+\paragraph{Decisiones de política: con qué criterio se asigna.} Antes de asignar, el Secretario Académico fija las reglas y prioridades del proceso. Hoy las aplica de forma implícita; en el modelo son parámetros explícitos (Tabla~\ref{tab:decisiones}).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm}}
+\toprule
+\textbf{Decisión} & \textbf{Cómo se toma hoy} & \textbf{En el modelo} \\
+\midrule
+Qué unidades tienen presupuesto & La Escuela define las unidades con ayudante & Cupos $q_j$ de las aristas $C_j \to T$ \\
+Cuántas ayudantías puede tener un alumno & Norma de 3, menos las de otros departamentos & Capacidad $k_i$ de $S \to E_i$ \\
+Cuánto pesa cada actor (profesor, alumno, mérito) & Implícito: parte de la 1ª preferencia del profesor & Pesos $a$, $b$, $c$ \\
+Quién es elegible y cómo tratar a los no elegibles & Caso a caso, cuando no queda un elegible & Umbrales de notas, modo y peso $d$ \\
+Cupos sin cubrir y casos dudosos & Decisión personal del Secretario & Se listan en la hoja \emph{Decisión manual}; los resuelve el Secretario \\
+\bottomrule
+\end{tabularx}
+\caption{Decisiones de política del proceso y su representación en el modelo.}
+\label{tab:decisiones}
+\end{table}
+
+La división es deliberada: el modelo resuelve la parte combinatoria, que es la que hoy consume el día de trabajo y genera los errores, y el Secretario conserva las decisiones de criterio y la decisión final.
 
 \subsection{Supuestos}
 \label{sec:supuestos}
 
 \begin{enumerate}
     \item Las postulaciones, los rankings de los profesores y la programación académica son conocidos antes de asignar.
-    \item \textbf{Las postulaciones son válidas}: la plataforma ya verifica los requisitos de postulación y no permite enviar una postulación que no califica. El modelo no vuelve a validarlas.
+    \item \textbf{Las postulaciones cumplen los requisitos formales para postular}: la plataforma de postulación solo deja enviar una postulación a quien puede postular a esa ayudantía, por lo que el modelo no vuelve a revisar esos requisitos. Esto es distinto de la \emph{elegibilidad} (Sección~\ref{sec:elegibilidad}), que es un criterio de selección por notas que se aplica después: una postulación puede cumplir los requisitos formales y aun así ser no elegible.
     \item \textbf{El postulante no tiene colisiones con sus propios ramos}; solo se controlan los topes entre ayudantías.
     \item Cada unidad (grupo de ayudantía o laboratorio, Sección~\ref{sec:unidades}) requiere un ayudante por tipo; en el escenario base, solo las 127 unidades que tuvieron ayudante en 2026-2 tienen presupuesto.
     \item Tope de 3 ayudantías por alumno, menos las que tenga en otros departamentos.
@@ -263,7 +298,7 @@ La decisión es la variable binaria $x_{ij} = 1$ si el alumno $i$ ocupa la unida
 
 \subsection{Objetivo principal}
 
-Entregar al Secretario Académico una herramienta que, a partir de las postulaciones, los rankings y la programación del semestre, calcule en segundos una \textbf{asignación global} que cubra la mayor cantidad posible de unidades con presupuesto sin violar ninguna restricción dura (en el caso de los horarios, entre los bloques conocidos) y que, entre todas las asignaciones de máxima cobertura, sea la que mejor equilibra las preferencias de profesores, alumnos y el mérito académico. El modelo para lograrlo es el flujo máximo de costo mínimo propuesto en la Entrega 1.
+Entregar al Secretario Académico una herramienta que, a partir de las postulaciones, los rankings y la programación del semestre, calcule en segundos una \textbf{asignación global} que cubra la mayor cantidad posible de unidades con presupuesto sin violar ninguna restricción dura (en el caso de los horarios, entre los bloques conocidos) y que, entre todas las asignaciones de máxima cobertura, sea la que mejor equilibra las preferencias de profesores, alumnos y el mérito académico. El modelo para lograrlo es un flujo máximo de costo mínimo (Sección~\ref{sec:modelo}).
 
 \subsection{Objetivos específicos}
 
@@ -277,7 +312,7 @@ Entregar al Secretario Académico una herramienta que, a partir de las postulaci
 
 \subsection{Evaluación de la situación actual frente a los objetivos}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
@@ -289,7 +324,7 @@ OE1 & Violaciones de restricciones duras & 0 excesos del tope, 3 topes horarios 
 OE2 & Peso explícito de cada actor & implícito: ``la prioridad del alumno pasa a segundo plano'' & $a$, $b$, $c$ explícitos, con su efecto cuantificado \\
 OE3 & Cobertura de las 127 unidades & 100\,\% & 100\,\% \\
 OE4 & No elegibles asignados & \elegHistNo{}, decididos a mano & solo los necesarios para cubrir, y listados \\
-OE5 & Métricas registradas & ninguna & métricas de la §8 de la Entrega 1 \\
+OE5 & Métricas registradas & ninguna & cobertura, violaciones, no elegibles y preferencias de cada actor \\
 \bottomrule
 \end{tabularx}
 \caption{Situación actual frente a cada objetivo. El resultado alcanzado se resume en la Tabla~\ref{tab:cumplimiento}.}
@@ -297,6 +332,7 @@ OE5 & Métricas registradas & ninguna & métricas de la §8 de la Entrega 1 \\
 \end{table}
 
 % =====================================================================
+\bloque{II. Solución}
 \section{Datos}
 \label{sec:datos}
 
@@ -309,13 +345,13 @@ Se trabajó con dos fuentes:
     \item \textbf{Programación académica} (\texttt{Horarios Ing\_inf.xls}), exportada desde SAP. Contiene la oferta completa del semestre: sección, tipo de evento (cátedra, laboratorio, ayudantía obligatoria, inglés), horario y profesor.
 \end{enumerate}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/datos}
 \hspace{1cm}
 \input{tablas/datos_tipo}
-\caption{Datos utilizados: resumen general (izquierda) y postulaciones por tipo de ayudante (derecha).}
+\caption{Datos utilizados: resumen general (izquierda) y, por tipo de ayudante, postulaciones, elegidos en el proceso real y unidades ofertadas en la programación (derecha), para contrastar demanda, selección y oferta.}
 \label{tab:datos}
 \end{table}
 
@@ -333,7 +369,7 @@ Las filas se reparten entre las $k$ secciones mediante \textbf{backtracking}, im
 
 La programación SAP revela que, en los cursos con laboratorio, \textbf{dos secciones SAP comparten la misma cátedra y la misma ayudantía}. Por ejemplo, CIT2107 tiene 7 secciones de laboratorio y solo 4 grupos de cátedra (eventos ``MADRE''). Por ello, la unidad que demanda un ayudante no es la sección SAP sino:
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabular}{lll}
@@ -349,9 +385,9 @@ Laboratorio & cada evento \textsc{Laboratorio} & el del laboratorio \\
 \label{tab:unidades}
 \end{table}
 
-Así se obtienen 213 unidades (79 de cátedra, 96 de corrector y 38 de laboratorio). La cantidad de secciones reconstruidas coincide con la de grupos reales en 30 de los 33 cursos con postulaciones, lo que es consistente tanto con la reconstrucción como con esta interpretación. En los tres cursos restantes (CIT2108, CIT2110 y CIT3203) la reconstrucción entrega 5 secciones más que los grupos SAP. Esas secciones no tienen par en la oferta, pero tienen postulantes rankeados, así que se conservan como unidades de demanda, sin bloque conocido. Por eso el escenario de toda la oferta (E2) tiene 218 cupos: las 213 unidades SAP más esas 5.
+Así se obtienen 213 unidades (79 de cátedra, 96 de corrector y 38 de laboratorio; Tabla~\ref{tab:datos}). La cantidad de secciones reconstruidas coincide con la de grupos reales en 30 de los 33 cursos con postulaciones, lo que es consistente tanto con la reconstrucción como con esta interpretación. En los tres cursos restantes (CIT2108, CIT2110 y CIT3203) la reconstrucción entrega 5 secciones más que los grupos SAP. Esas secciones no tienen par en la oferta, pero tienen postulantes rankeados, así que se conservan como unidades de demanda, sin bloque conocido. Por eso el escenario de toda la oferta (E2) tiene 218 cupos: las 213 unidades SAP más esas 5.
 
-\paragraph{Supuesto de emparejamiento.} Los datos anonimizados no permiten saber qué sección reconstruida corresponde a qué grupo real dentro de un mismo curso. El emparejamiento se hace al azar con una semilla fija; la Sección~\ref{sec:res-robustez} evalúa su efecto sobre 100 emparejamientos distintos.
+\paragraph{Supuesto de vinculación sección--grupo.} Los datos anonimizados no permiten saber qué sección reconstruida corresponde a qué grupo real dentro de un mismo curso. La vinculación se hace al azar con una semilla fija; la Sección~\ref{sec:res-robustez} evalúa su efecto sobre 100 vinculaciones distintas.
 
 \subsection{Orden por defecto y rankings faltantes}
 \label{sec:orden-defecto}
@@ -361,7 +397,7 @@ Para cada sección se define un \textbf{orden por defecto} de los postulantes: d
 \subsection{Elegibilidad}
 \label{sec:elegibilidad}
 
-Se considera \textbf{elegible} la postulación de un alumno con promedio general y nota del ramo sobre los umbrales que fija el usuario (base: \elegPromMin{} y \elegNotaMin; una nota faltante no descalifica). Con el criterio base, \elegPostNo{} de las \elegPostTotal{} postulaciones no son elegibles y \elegAlumNoProm{} alumnos no alcanzan el promedio mínimo. Como el criterio oficial (ranking de la generación, ramos reprobados) no viene en el archivo anonimizado, el prototipo \textbf{exporta una plantilla por alumno} con los criterios básicos calculados y una columna \texttt{elegible\_manual} (SI / NO / vacío) que el Secretario puede completar con el Excel de casa central; si se completa, prima sobre el cálculo.
+Se considera \textbf{elegible} la postulación de un alumno con promedio general y nota del ramo sobre los umbrales que fija el usuario (base: \elegPromMin{} y \elegNotaMin; una nota faltante no descalifica). Con el criterio base, \elegPostNo{} de las \elegPostTotal{} postulaciones no son elegibles y \elegAlumNoProm{} alumnos no alcanzan el promedio mínimo. Como el criterio oficial (ranking de la generación, ramos reprobados) no viene en el archivo anonimizado, el selector \textbf{exporta una plantilla por alumno} con los criterios básicos calculados y una columna \texttt{elegible\_manual} (SI / NO / vacío) que el Secretario puede completar con el Excel de casa central; si se completa, prima sobre el cálculo.
 
 % =====================================================================
 \section{Revisión de literatura y selección del método}
@@ -380,13 +416,13 @@ La selección del método se hizo en dos niveles: primero el \emph{modelo} (cóm
 
 La clave para elegir es que, en la EIT, \textbf{los horarios están dados}. A diferencia de Palma et al., no hay que decidir cuándo se dicta cada tutorial, sino solo respetarlos, y cada ayudantía ocupa exactamente un bloque. Con eso, la restricción ``a lo más una ayudantía por bloque'' es una capacidad unitaria en el nodo $H_{i,h}$, y \textbf{todo el problema cabe en una red de flujo}. Se conserva así la integralidad y se puede resolver con un algoritmo polinomial propio, sin solver externo.
 
-\paragraph{Ponderación de varios criterios.} El costo combina tres preferencias con pesos que suman uno. Elegir esos pesos es un problema multicriterio: no existe un punto que sea el mejor para los tres actores a la vez. Se usó la \textbf{programación de compromiso}~\cite{zeleny1982}: cada criterio se normaliza entre su mejor valor alcanzable (punto ideal) y su peor valor observado (anti-ideal), y se elige la ponderación cuya solución queda más cerca del ideal.
+\paragraph{Ponderación de varios criterios.} El costo combina tres preferencias, más una penalización por inelegibilidad, con pesos que suman uno. Elegir esos pesos es un problema multicriterio: no existe un punto que sea el mejor para los tres actores a la vez. Se usó la \textbf{programación de compromiso}~\cite{zeleny1982}: cada criterio se normaliza entre su mejor valor alcanzable (punto ideal) y su peor valor observado (anti-ideal), y se elige la ponderación cuya solución queda más cerca del ideal.
 
 \subsection{Algoritmos para flujo máximo de costo mínimo}
 
 Escogido el modelo, la Tabla~\ref{tab:algoritmos} compara los algoritmos clásicos para resolverlo.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.3cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.0cm} >{\raggedright\arraybackslash}X}
@@ -408,7 +444,7 @@ Se eligió \textbf{Successive Shortest Paths (SSP)} por tres razones:
 \begin{enumerate}
     \item \textbf{Entrega exactamente el objetivo lexicográfico.} Tras cada aumento, el flujo es de costo mínimo para su valor; al terminar es máximo. No hace falta resolver en dos fases ni usar constantes ``Big-M''.
     \item \textbf{El tamaño del problema lo hace eficiente.} Su costo depende del flujo total $F$, acotado por el número de unidades ($\leq 218$). Con unos 600--800 nodos, se resuelve en alrededor de 100 ms en Python puro.
-    \item \textbf{Es un algoritmo conocido, auditable y continúa la Entrega 1.} Es Ford--Fulkerson, el algoritmo que la Entrega 1 tomó como base (§6.8), con dos modificaciones clásicas: elegir siempre el camino aumentante de menor costo y calcularlo eficientemente con potenciales (Tabla~\ref{tab:cadena}). Se implementó desde cero en menos de 100 líneas, que se verificaron contra \texttt{networkx}. La modalidad de dos pasadas para no elegibles (Sección~\ref{sec:modos}) solo lo ejecuta dos veces; no requiere un algoritmo nuevo.
+    \item \textbf{Es un algoritmo conocido y auditable.} Es Ford--Fulkerson, el algoritmo clásico de flujo máximo, con dos modificaciones clásicas: elegir siempre el camino aumentante de menor costo y calcularlo eficientemente con potenciales (Tabla~\ref{tab:cadena}). Se implementó desde cero en menos de 100 líneas, que se verificaron contra \texttt{networkx}. La modalidad de dos pasadas para no elegibles (Sección~\ref{sec:modos}) solo lo ejecuta dos veces; no requiere un algoritmo nuevo.
 \end{enumerate}
 
 % =====================================================================
@@ -417,9 +453,9 @@ Se eligió \textbf{Successive Shortest Paths (SSP)} por tres razones:
 
 \subsection{Red de flujo}
 
-La Figura~\ref{fig:red} muestra la red sobre un ejemplo pequeño. \textbf{Toda restricción dura es una capacidad y la única arista con costo es $H \to C$} (Sección~\ref{sec:cambios}).
+La Figura~\ref{fig:red} muestra la red sobre un ejemplo pequeño. \textbf{Toda restricción dura es una capacidad y la única arista con costo es $H \to C$} (la justificación de este principio está en el Anexo~\ref{sec:cambios}).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \begin{tikzpicture}[
     >={Stealth[length=2mm]},
@@ -477,11 +513,11 @@ Las aristas y sus capacidades son:
 
 \subsection{Función de costo}
 
-El costo de la arista $H_{i,h} \to C_j$ es una \textbf{combinación convexa} de tres preferencias:
+El costo de la arista $H_{i,h} \to C_j$ es una \textbf{combinación convexa} de \textbf{tres preferencias más una penalización por inelegibilidad}:
 \[
     c_{ij} = a\,P^O_{ij} + b\,P^E_{ij} + c\,P^A_{ij} + d\,[\,i \text{ no elegible para } j\,], \qquad a + b + c + d = 1,\quad a, b, c, d \geq 0.
 \]
-Cada preferencia es un \textbf{ranking normalizado} a $[0, 1]$, con $0$ para la primera opción y $1$ para la última: si $r$ es la posición y $R$ el largo de la lista, $P = (r - 1)/(R - 1)$, y $P = 0$ si la lista tiene un solo elemento.
+El último término vale $d$ si el alumno $i$ no es elegible para la unidad $j$ (Sección~\ref{sec:elegibilidad}) y 0 en caso contrario; su uso se detalla en la Sección~\ref{sec:modos}. Cada una de las tres preferencias es un \textbf{ranking normalizado} a $[0, 1]$, con $0$ para la primera opción y $1$ para la última: si $r$ es la posición y $R$ el largo de la lista, $P = (r - 1)/(R - 1)$, y $P = 0$ si la lista tiene un solo elemento.
 \begin{itemize}
     \item $P^O$ (\textbf{oferta}): posición del alumno en el ranking del profesor de la sección, completado con el orden por defecto (Sección~\ref{sec:orden-defecto}).
     \item $P^E$ (\textbf{estudiante}): prioridad que el alumno le dio a la postulación, dentro de todas las suyas.
@@ -494,7 +530,7 @@ Los pesos se eligieron con dos experimentos: la proporción $a : b : c = \propA 
 \subsection{Modos para los postulantes no elegibles}
 \label{sec:modos}
 
-Se asume que la plataforma solo deja enviar postulaciones válidas, pero pueden quedar unidades cuyos únicos candidatos no cumplen el criterio de elegibilidad. La relevancia de los no elegibles es configurable, desde no tomarlos en cuenta hasta tratarlos como a cualquier postulante:
+Aunque todas las postulaciones cumplen los requisitos formales (supuesto 2), pueden quedar unidades cuyos únicos candidatos no cumplen el criterio de elegibilidad por notas. La relevancia de los no elegibles es configurable, desde no tomarlos en cuenta hasta tratarlos como a cualquier postulante:
 \begin{itemize}
     \item \textbf{Excluir} (no se toman en cuenta). Las postulaciones no elegibles no tienen arista; los cupos que quedan vacíos se exportan para decisión manual.
     \item \textbf{Penalizar con $d$} (se toman en cuenta, con relevancia graduable; por defecto). Una sola pasada con todas las aristas; las de no elegibles cuestan $d$ más, con $d$ como cuarto peso de la ponderación ($a + b + c + d = 1$). Como la cobertura es el criterio primario, un no elegible siempre puede entrar si es la única forma de cubrir un cupo. Con $d$ alto (\neDCritico{} o más en los casos evaluados en E5), el número de no elegibles asignados coincide con el mínimo necesario para alcanzar la cobertura obtenida; con $d$ menor, un no elegible muy bien rankeado puede ganarle a un elegible; con $d = 0$ la elegibilidad no tiene efecto.
@@ -518,7 +554,7 @@ En todos los modos, los cupos que quedan vacíos se listan con sus candidatos y 
 
 \subsection{Restricciones}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabular}{lll}
@@ -526,7 +562,7 @@ En todos los modos, los cupos que quedan vacíos se listan con sus candidatos y 
 \textbf{Restricción} & \textbf{Mecanismo en la red} & \textbf{Tipo} \\
 \midrule
 Máximo de 3 ayudantías por alumno (menos externas) & $c(S, E_i) = k_i$ & Capacidad \\
-Postulación (válida por supuesto) & existencia de la arista hacia $C_j$ & Estructura \\
+Postulación (requisitos formales verificados por la plataforma) & existencia de la arista hacia $C_j$ & Estructura \\
 Cupos por unidad & $q_j$ aristas $C_j \to T$ de capacidad 1 & Capacidad \\
 Tipo de ayudantía & cada tipo es un nodo $C_j$ distinto & Estructura \\
 Sin topes entre ayudantías & $c(E_i, H_{i,h}) = 1$ & Capacidad \\
@@ -545,7 +581,7 @@ Elegibilidad (modos estrictos) & segunda pasada / sin arista & Estructura \\
 
 \subsubsection{Fundamento teórico}
 
-El problema de la Entrega 1 (§6.6) es encontrar, en una red $G = (V, A)$ con capacidades enteras $u \geq 0$ y costos $c$, el flujo $S \to T$ de valor máximo y, entre todos los de valor máximo, el de costo mínimo. Se resolvió con \textbf{Successive Shortest Paths} (SSP, caminos mínimos sucesivos), propuesto por Busacker y Gowen~\cite{busacker1960}: partiendo de $f = 0$, se aumenta repetidamente el flujo por el camino $S \leadsto T$ de \emph{menor costo} en la red residual $G_f$, hasta que $T$ deja de ser alcanzable. Su corrección descansa en tres resultados clásicos~\cite{ahuja1993}:
+El problema es encontrar, en una red $G = (V, A)$ con capacidades enteras $u \geq 0$ y costos $c$, el flujo $S \to T$ de valor máximo y, entre todos los de valor máximo, el de costo mínimo. Se resolvió con \textbf{Successive Shortest Paths} (SSP, caminos mínimos sucesivos), propuesto por Busacker y Gowen~\cite{busacker1960}: partiendo de $f = 0$, se aumenta repetidamente el flujo por el camino $S \leadsto T$ de \emph{menor costo} en la red residual $G_f$, hasta que $T$ deja de ser alcanzable. Su corrección descansa en tres resultados clásicos~\cite{ahuja1993}:
 
 \begin{enumerate}
     \item[(T1)] \textbf{Optimalidad por ciclos negativos}~\cite{klein1967}. Un flujo de valor $v$ es de costo mínimo entre los de valor $v$ si y solo si $G_f$ no tiene ciclos de costo negativo.
@@ -577,9 +613,9 @@ De (T2) y (T3), al terminar $f$ es máximo y de costo mínimo entre los máximos
 
 \subsubsection{Del algoritmo base a la versión implementada}
 
-El algoritmo implementado no es nuevo: es Ford--Fulkerson, la base de la Entrega 1 (§6.8), con dos modificaciones conocidas de la literatura y un conjunto de adaptaciones de modelado al caso de la EIT. La Tabla~\ref{tab:cadena} muestra cada paso, qué cambia respecto del anterior, qué garantiza y en qué trabajo se sustenta.
+El algoritmo implementado no es nuevo: es Ford--Fulkerson, con dos modificaciones conocidas de la literatura y un conjunto de adaptaciones de modelado al caso de la EIT. La Tabla~\ref{tab:cadena} muestra cada paso, qué cambia respecto del anterior, qué garantiza y en qué trabajo se sustenta.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
@@ -592,7 +628,7 @@ El algoritmo implementado no es nuevo: es Ford--Fulkerson, la base de la Entrega
 3. Adaptación al caso~\cite{ahuja1993} & Capa $H$ por división de nodos, bloque ficticio, aristas paralelas por cupo, costos enteros y tratamiento de no elegibles & La red sigue siendo de flujo ordinaria con capacidades enteras: T1--T3 e integralidad se conservan (Tabla~\ref{tab:adaptacion}) \\
 \bottomrule
 \end{tabularx}
-\caption{Del algoritmo de la Entrega 1 al implementado.}
+\caption{De Ford--Fulkerson al algoritmo implementado.}
 \label{tab:cadena}
 \end{table}
 
@@ -600,7 +636,7 @@ El algoritmo implementado no es nuevo: es Ford--Fulkerson, la base de la Entrega
 
 La Tabla~\ref{tab:adaptacion} detalla el paso 3: muestra cómo se llevó el problema de asignación a la forma que el SSP resuelve, y por qué cada adaptación conserva (T1)--(T3) y la integralidad.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{4.2cm} >{\raggedright\arraybackslash}X}
@@ -637,152 +673,100 @@ En los datos de 2026-2 ambas variantes alcanzan la misma cobertura total en los 
 \begin{itemize}
     \item \textbf{Contra una implementación de referencia.} En cinco ponderaciones aleatorias, con y sin capa horaria, el flujo y el costo coinciden exactamente con \texttt{networkx.max\_flow\_min\_cost}, que usa un algoritmo distinto (network simplex).
     \item \textbf{Criterio lexicográfico.} En los tres escenarios de cupos, el flujo del SSP es igual al flujo máximo calculado sin costos (E6).
-    \item \textbf{Optimalidad global.} El ejemplo de la Entrega 1 (§6.9) entrega la asignación de valor 184 y no la local de 125.
+    \item \textbf{Optimalidad global.} En un ejemplo pequeño construido para que la mejor elección local no sea la óptima, el modelo entrega la asignación de valor 184 y no la local de 125.
     \item \textbf{Desempeño.} En el escenario base la red tiene \redNodos{} nodos y \redAristas{} aristas, con $F = 127$, y se resuelve en unos \redMs{} ms en Python puro.
 \end{itemize}
 Estas pruebas verifican que la implementación resuelve correctamente el modelo bajo los supuestos declarados. No validan la reconstrucción de los datos ni las reglas institucionales, que se sustentan en la Sección~\ref{sec:datos} y en el levantamiento con el Secretario.
 
 % =====================================================================
-\section{Cambios respecto de la Entrega 1}
-\label{sec:cambios}
-
-La estructura del modelo se mantiene: red $S \to E \to H \to C \to T$, capacidades para las restricciones duras, costos para las preferencias y objetivo lexicográfico (primero cobertura, después preferencias). Lo que cambió es la \textbf{dirección del diseño}: se adoptó el principio de que \emph{toda regla institucional es una capacidad o parte de la estructura de la red y el único costo es la preferencia de adjudicación}, y se precisaron los elementos que la Entrega 1 dejaba abiertos a partir del levantamiento del proceso (Sección~\ref{sec:levantamiento}), la forma real de los datos (Sección~\ref{sec:datos}) y la evidencia experimental (Sección~\ref{sec:resultados}). La Tabla~\ref{tab:cambios} resume los cambios y a continuación se justifica cada uno.
-
-\begin{table}[H]
-\centering
-\small
-\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l}
-\toprule
-\textbf{Elemento} & \textbf{Entrega 1} & \textbf{Entrega 2} & \textbf{Evidencia} \\
-\midrule
-Usuario, problema, objetivos & genéricos, sin cifras & reescritos con la entrevista y los datos 2026-2 & §\ref{sec:usuario}--\ref{sec:objetivos} \\
-Literatura & descriptiva & justifica modelo, algoritmo y elección de pesos & §\ref{sec:literatura} \\
-Algoritmo & Ford--Fulkerson; ``extender hacia MCMF'' & Successive Shortest Paths propio & E6, pruebas \\
-Principio de diseño & duras en capacidades, blandas en costos (varios costos posibles) & duras en capacidades; \textbf{un solo costo}, en $H \to C$ & pruebas \\
-Arista $S \to E_i$ & $c = k_i$ & $c = \max(0,\, 3 - \text{externas}_i)$, costo 0 & E7 \\
-Capa $H$ & bloques en que el alumno está disponible & bloques de sus postulaciones + bloque ficticio de corrección & E7 \\
-Nodo $C_j$ & ``curso, sección o cupo'' & grupo de ayudantía o laboratorio; una arista a $T$ por cupo & §\ref{sec:unidades} \\
-Costo & $\alpha P^E + \beta P^P$, sin definir & $aP^O + bP^E + cP^A + d\,[\text{no eleg.}]$, rankings normalizados, suma 1 & E4, E5 \\
-Elegibilidad & restricción dura & excluir, o considerar con relevancia graduable ($d$) & E5 \\
-Ranking faltante & no previsto & orden por defecto por notas & E7 \\
-Restricciones blandas & preferencias, experiencia, rendimiento, afinidad, distribución & preferencias del profesor y del alumno, rendimiento ($P^A$); distribución como capacidad & E4, E7 \\
-Secciones & conocidas & reconstruidas desde los datos & §\ref{sec:reconstruccion} \\
-Robustez & -- & análisis sobre 100 emparejamientos & E3 \\
-\bottomrule
-\end{tabularx}
-\caption{Resumen de cambios respecto de la Entrega 1.}
-\label{tab:cambios}
-\end{table}
-
-\subsection{Usuario, problema, objetivos y literatura}
-En la Entrega 1 estas secciones se escribieron antes de conocer el proceso y los datos. En esta entrega se reescribieron con la entrevista y los datos de 2026-2: el usuario incluye su entorno real y una tabla de actores con evidencia; el problema se sustenta en indicadores calculados (Tabla~\ref{tab:situacion}); los objetivos declaran un objetivo principal y se evalúan frente al proceso manual real (Tabla~\ref{tab:objetivos}); y la revisión de literatura se usa para justificar el modelo, el algoritmo y el método para elegir los pesos.
-
-\subsection{Algoritmo}
-La Entrega 1 mencionaba Ford--Fulkerson como base y la necesidad de extenderlo a flujo de costo mínimo, sin escoger un algoritmo. Se eligió \textit{Successive Shortest Paths} porque es precisamente esa extensión, un algoritmo clásico y conocido, y porque su invariante garantiza el criterio lexicográfico sin modificar el objetivo (Sección~\ref{sec:literatura}). Se implementó desde cero y se verificó contra \texttt{networkx}.
-
-\subsection{Un solo costo: toda regla institucional es una capacidad}
-La Entrega 1 representaba las restricciones duras con capacidades y dejaba abierto representar con costos varias restricciones blandas, entre ellas la ``distribución equilibrada de las ayudantías''. En esta entrega se adoptó un principio más estricto: \textbf{lo que es una regla} (máximo de ayudantías, una ayudantía por bloque, cupos, corrección fuera de horario) \textbf{es una capacidad}, y \textbf{lo que es una preferencia} es el único costo, en la arista de postulación $H \to C$. Todas las demás aristas tienen costo 0.
-
-\emph{Justificación.} Una regla expresada como capacidad no puede violarse ni ``negociarse'' contra una preferencia, y es fácil de explicar a profesores y alumnos (``nadie recibe más de 3''). Un costo en otra arista mezclaría reglas con preferencias y haría que el resultado dependiera de calibrar constantes sin respaldo en los datos. Se consideró la alternativa de repartir ayudantías con costos crecientes en $S \to E_i$, y se descartó: el reparto es una regla institucional (``ojalá que todos tengan 2'') y se logra directamente con la capacidad. El experimento E7 muestra que con $c(S, E_i) = 2$ se cubren igual los 127 cupos y la asignación se reparte entre \capDosAlumnos{} alumnos, sin nadie con 3; con la norma vigente de 3, entre \fAlumnos.
-
-\subsection{Capacidades de la red}
-\begin{itemize}
-    \item \textbf{$S \to E_i$}: se mantiene $c = k_i$, ahora con $k_i = \max(0,\, 3 - \text{externas}_i)$. El 3 es la norma del Secretario (``estoy utilizando la norma de entregar solamente 3'') y las ayudantías en otros departamentos lo reducen (``ya tomó tres ayudantías en Ciencias Básicas''). Las postulaciones no tienen límite.
-    \item \textbf{Bloque ficticio de corrección}: la Entrega 1 suponía que toda ayudantía ocupa un bloque, pero el corrector trabaja fuera de horario. En lugar de conectar el corrector directamente desde $E_i$, se creó un nodo $H_{i,\text{corr}}$ de capacidad $\min(3, k_i)$, de modo que toda arista de postulación sale de la capa $H$ y la corrección no compite por un bloque real. Con capacidad 1 se perderían unidades en toda la oferta (\capCorrUnoOf{} en lugar de \capBaseOf, E7).
-    \item \textbf{$C_j \to T$}: la Entrega 1 dejaba abierto si $C$ era un curso, una sección o un cupo. La programación real mostró que en cursos con laboratorio dos secciones SAP comparten la ayudantía (Sección~\ref{sec:unidades}); usar la sección SAP habría duplicado la demanda de cátedra en siete cursos. La unidad es el grupo de ayudantía o laboratorio, y si requiere varios ayudantes se crea una arista de capacidad 1 por cupo.
-\end{itemize}
-
-\subsection{Disponibilidad horaria}
-La Entrega 1 creaba $H_{i,h}$ solo en los bloques en que el alumno está disponible, lo que exige conocer su inscripción de cursos. Ese dato no existe en el sistema actual (la plataforma de postulación todavía no lo integra) y no fue entregado. Se optó por suponer que el postulante no tiene topes con sus propios ramos y controlar solo los topes entre ayudantías, que sí se conocen a partir de la programación. Modelar la inscripción habría requerido simularla, y los resultados habrían dependido de datos inventados. La red queda preparada: cuando el dato exista, basta con no crear los nodos $H_{i,h}$ ocupados.
-
-\subsection{Función de costo}
-La Entrega 1 proponía $c_{ij} = \alpha P^E_{ij} + \beta P^P_{ij}$ sin definir las penalizaciones. En esta entrega:
-\begin{itemize}
-    \item se agregó una \textbf{tercera preferencia}, $P^A$, el orden de la sección por nota del ramo y promedio, porque son los datos que el Secretario dice mirar (``la nota de asignatura, el promedio en carrera, el ranking [...] y la prioridad del alumno'') y corresponden al ``rendimiento académico'' que la Entrega 1 listaba como restricción blanda;
-    \item las tres preferencias se definieron como \textbf{rankings normalizados} a $[0, 1]$, para que sean comparables: sin normalizar, la prioridad 50 de un alumno con 77 postulaciones pesaría más que cualquier ranking del profesor;
-    \item los pesos se restringieron a \textbf{sumar 1}, de modo que se leen como la importancia relativa de cada actor y se pueden explorar sistemáticamente sobre un triángulo (E4);
-    \item la notación cambió de $\alpha, \beta$ a $a, b, c$ (y $d$, Sección~\ref{sec:modos}), una letra por actor: oferta, estudiante, asignatura.
-\end{itemize}
-Las otras restricciones blandas de la Entrega 1 (experiencia previa y afinidad de carrera) no se incluyeron porque no están en los datos; pueden agregarse como un término más con el mismo formato.
-
-\subsection{Elegibilidad}
-La Entrega 1 trataba la elegibilidad como restricción dura. El levantamiento mostró que en la práctica no lo es: cuando una unidad no tiene candidatos elegibles, el Secretario acepta a uno que no lo es (``tenía tres no elegibles, [...] pa' adentro un no elegible''), pero si hay un elegible, lo prefiere. Por eso se volvió \textbf{graduable}: un valor que no toma en cuenta a los no elegibles (modo excluir, con los cupos vacíos exportados para decisión manual) y valores que sí los toman en cuenta con distinta relevancia, mediante el peso $d$ de la misma ponderación. E5 muestra el efecto de cada nivel y que, desde $d = \neDCritico$, en todos los casos evaluados no se usaron más no elegibles que los necesarios para alcanzar la cobertura obtenida. Además, se asume que la plataforma ya verifica la validez de las postulaciones, por lo que el modelo no la vuelve a revisar.
-
-\subsection{Rankings faltantes}
-La Entrega 1 suponía que todo postulante estaba rankeado por su profesor. En los datos, \sinRankPost{} postulaciones no tienen ranking y \sinRankSecciones{} secciones no tienen ninguno. Esos postulantes se ubican después de los rankeados, en el orden por defecto por notas, lo que respeta siempre el criterio del profesor y permite cubrir unidades que de otro modo quedarían vacías (en toda la oferta, \capBaseOf{} frente a \capSinRankOf, E7).
-
-\subsection{Reconstrucción de secciones y análisis de robustez}
-Ambos son elementos metodológicos nuevos, exigidos por la forma de los datos anonimizados, que no traen el número de sección. La reconstrucción hace posible el modelo y el análisis de robustez evalúa la sensibilidad frente a uno de los supuestos de reconstrucción: el emparejamiento entre las secciones reconstruidas y los grupos reales (E3).
-
 % =====================================================================
-\section{Prototipo}
+\section{Producto: el selector de ayudantes en la web}
 \label{sec:prototipo}
 
-El prototipo es un programa en Python que lee los mismos archivos que hoy maneja la Secretaría (el Excel de postulaciones y la programación exportada de SAP) más el archivo de parámetros, y produce una planilla Excel con la asignación propuesta. Las 31 pruebas automáticas verifican, entre otras cosas:
+El producto es una \textbf{aplicación web} que implementa el modelo completo y que el Secretario Académico puede usar desde el navegador, sin instalar nada:
+\begin{center}
+\urlApp
+\end{center}
+Usa los datos reales de 2026-2 (postulaciones anonimizadas y programación académica SAP) y resuelve la asignación cada vez que se cambia un parámetro, en una fracción de segundo. El código fuente, los datos y las pruebas están en \urlRepo; la aplicación se despliega directamente desde ese repositorio (Streamlit Community Cloud), de modo que lo que se ejecuta en la web es exactamente el código entregado.
+
+\subsection{Qué ofrece al usuario}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.82\textwidth]{figuras/app_inicio.png}
+\caption{Pantalla principal. A la izquierda, los parámetros del modelo; arriba, los indicadores clave comparados con el proceso manual; abajo, la asignación propuesta, filtrable por curso, tipo y alumno.}
+\label{fig:app-inicio}
+\end{figure}
+
 \begin{itemize}
-    \item el ejemplo de optimización global de la Entrega 1 (§6.9): el modelo encuentra la asignación de valor 184 y no la local de 125;
+    \item \textbf{Datos del semestre} (barra lateral): permite subir las postulaciones y la programación académica de un semestre nuevo, con el mismo formato. Los archivos se validan al cargarlos (si falta una columna se indica cuál) y pueden venir sin la asignación previa ni los rankings de los profesores; en ese caso la aplicación usa por defecto el escenario de toda la oferta y omite la comparación con el proceso manual. Para dejar un semestre como datos por defecto, basta reemplazar los archivos en el repositorio: la aplicación se vuelve a desplegar sola.
+    \item \textbf{Parámetros} (barra lateral): las proporciones $a : b : c$ y el peso $d$, el escenario de cupos, el tope de ayudantías y de correcciones, los umbrales de elegibilidad, el modo para los no elegibles, las ayudantías en otros departamentos y una planilla opcional de elegibilidad oficial. Los valores iniciales son los recomendados en este informe (Anexo~\ref{sec:anexo-param}).
+    \item \textbf{Indicadores}: cupos cubiertos, ayudantes distintos, topes horarios y no elegibles asignados, con su diferencia respecto del proceso manual, y el tamaño de la red y el tiempo de resolución.
+    \item \textbf{Asignación}: la tabla de la asignación propuesta, con unidad, bloque, ayudante y su posición en cada preferencia.
+    \item \textbf{Comparación}: las métricas del proceso manual, del greedy y del flujo (Figura~\ref{fig:app-red}, izquierda).
+    \item \textbf{Decisión manual}: los cupos sin cubrir con sus candidatos y el motivo por el que no se asignaron.
+    \item \textbf{Red de flujo}: la subred de un curso, con las aristas que llevan flujo destacadas y el costo de cada postulación (Figura~\ref{fig:app-red}, derecha); sirve para explicar una decisión a un profesor o a un alumno.
+    \item \textbf{Cómo funciona}: un diagrama del flujo completo, desde los archivos de entrada hasta el Excel, con las cifras de la ejecución actual, y la explicación del modelo.
+    \item \textbf{Alumnos} y \textbf{Robustez}: la carga por alumno, la plantilla de elegibilidad y el análisis de la Sección~\ref{sec:res-robustez} a pedido.
+    \item \textbf{Descarga}: un Excel con la asignación, la comparación, la decisión manual, la elegibilidad, la carga por alumno y los parámetros usados, en el formato de planilla con el que ya trabaja la Secretaría.
+\end{itemize}
+
+\begin{figure}[htbp]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{figuras/app_comparacion.png}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\textwidth]{figuras/app_red.png}
+\end{subfigure}
+\caption{Izquierda: comparación del proceso manual, el greedy y el flujo. Derecha: subred de una sección de corrección de CIT1100; en verde, el camino $S \to E \to H \to C \to T$ que lleva flujo, es decir, el ayudante elegido. Los alumnos en rojo no son elegibles; las etiquetas son los costos en milésimas.}
+\label{fig:app-red}
+\end{figure}
+
+\paragraph{Uso por parte del Secretario.} Un ciclo de uso consiste en: (1) cargar las postulaciones con los rankings de los profesores y la programación del semestre, o usar los datos de 2026-2; (2) ajustar los pesos, el tope y los umbrales; (3) revisar la asignación y, en especial, la pestaña \emph{Decisión manual}; (4) descargar el Excel. Como cada resultado registra sus parámetros, la asignación puede explicarse a profesores y alumnos, que es la transparencia que pide la encuesta. La decisión final sigue siendo del Secretario.
+
+\subsection{Arquitectura y verificación}
+
+El sistema está escrito en Python. La lógica del modelo está en un paquete independiente de la interfaz, y la misma función (\texttt{ayudantias/pipeline.py}) la usan la aplicación web y una versión de línea de comandos (\texttt{main.py}), que escribe el mismo Excel y sirve para procesar los datos sin navegador. La interfaz usa Streamlit, que genera la página web desde Python. El algoritmo de flujo es propio y no depende de librerías de optimización. El README del repositorio describe cada módulo.
+
+
+
+Las 37 pruebas automáticas verifican, entre otras cosas:
+\begin{itemize}
+    \item un ejemplo de optimización global: el modelo encuentra la asignación de valor 184 y no la local de 125;
     \item la equivalencia con \texttt{networkx} en cinco ponderaciones aleatorias;
     \item que la única arista con costo sea $H \to C$;
     \item el cumplimiento de todas las restricciones duras sobre los datos reales;
     \item el bloque ficticio de corrección, los cupos múltiples, el orden por defecto y los modos de no elegibles (en particular, que con $d$ alto se use el mínimo de no elegibles y que la segunda pasada no desplace elegibles);
-    \item la validación de \texttt{parametros.json} ($a + b + c + d = 1$, pesos no negativos, modos válidos).
+    \item la validación de los parámetros ($a + b + c + d = 1$, pesos no negativos, modos válidos);
+    \item que la aplicación web cargue sin errores, muestre la cobertura completa del escenario base y responda al cambio de parámetros;
+    \item que acepte un semestre nuevo sin asignación previa ni rankings, y que rechace con un mensaje claro un archivo al que le falten columnas.
 \end{itemize}
 
-\begin{table}[H]
-\centering
-\small
-\begin{tabular}{ll}
-\toprule
-\textbf{Módulo} & \textbf{Responsabilidad} \\
-\midrule
-\texttt{parametros.json} & Parámetros que fija el usuario (pesos, capacidades, elegibilidad, externas) \\
-\texttt{ayudantias/config.py} & Lectura y validación de los parámetros \\
-\texttt{ayudantias/flujo.py} & Successive Shortest Paths (algoritmo propio) \\
-\texttt{ayudantias/datos.py} & Postulaciones, reconstrucción de secciones, oferta SAP \\
-\texttt{ayudantias/costos.py} & Rankings normalizados, orden por defecto, elegibilidad, costo \\
-\texttt{ayudantias/modelo.py} & Red, modos de no elegibles, greedy, decisión manual \\
-\texttt{ayudantias/metricas.py} & Métricas de evaluación \\
-\texttt{ayudantias/robustez.py} & Análisis sobre múltiples emparejamientos \\
-\texttt{main.py} & Ejecución para la Secretaría (salida en Excel, plantilla de elegibilidad) \\
-\texttt{experimentos.py} & Experimentos E1--E7 \\
-\bottomrule
-\end{tabular}
-\caption{Módulos del sistema.}
-\label{tab:modulos}
-\end{table}
-
-\paragraph{Uso por parte del Secretario.} Un ciclo de uso consiste en:
-\begin{enumerate}
-    \item exportar las postulaciones con el ranking de los profesores y la programación del semestre;
-    \item opcionalmente, generar la plantilla de elegibilidad (\texttt{python main.py --exportar-elegibilidad}), completar la columna \texttt{elegible\_manual} con el Excel de casa central y apuntarla en \texttt{parametros.json};
-    \item fijar en \texttt{parametros.json} los pesos $a$, $b$, $c$, $d$, el tope, los umbrales y las ayudantías en Ciencias Básicas;
-    \item ejecutar \texttt{main.py} y revisar \texttt{salidas/asignacion.xlsx}, en particular la hoja \emph{Decisión manual}.
-\end{enumerate}
-La planilla trae la asignación (con unidad, bloque, profesor y elegibilidad), la comparación con el proceso manual y el greedy, los cupos sin cubrir con sus candidatos, la elegibilidad por postulación y por alumno, la carga por alumno y los parámetros usados. Mantiene el formato con el que ya trabaja el Secretario y deja la decisión final en sus manos, como establece el alcance de la Entrega 1 (§4.4). Como cada ejecución registra sus parámetros, la asignación puede explicarse a profesores y alumnos, que es la transparencia que pide la encuesta.
-
 % =====================================================================
+\bloque{III. Evaluación}
 \section{Resultados}
 \label{sec:resultados}
 
 Se comparan tres métodos, identificados con el mismo color en todas las figuras:
 \begin{itemize}
     \item \textcolor{manual}{\rule{8pt}{8pt}} \textbf{Manual}: la asignación real del semestre (columna ``Estado'').
-    \item \textcolor{greedy}{\rule{8pt}{8pt}} \textbf{Greedy}: cada unidad, por separado, toma al mejor del ranking del profesor que aún tenga capacidad y el bloque libre, prefiriendo elegibles. Emula la Alternativa 1 de la Entrega 1.
+    \item \textcolor{greedy}{\rule{8pt}{8pt}} \textbf{Greedy}: cada unidad, por separado, toma al mejor del ranking del profesor que aún tenga capacidad y el bloque libre, prefiriendo elegibles. Es la forma más simple de automatizar el proceso actual.
     \item \textcolor{flujo}{\rule{8pt}{8pt}} \textbf{Flujo}: el modelo propuesto, con $a/b/c/d = \pesoA/\pesoB/\pesoC/\pesoD$.
 \end{itemize}
 
-Salvo indicación, el escenario base usa los cupos que tuvieron ayudante en el semestre (127 unidades), los horarios reales, el emparejamiento con semilla 0 y el criterio de elegibilidad base. Los tres métodos se evalúan con la misma función de costo.
+Salvo indicación, el escenario base usa los cupos que tuvieron ayudante en el semestre (127 unidades), los horarios reales, la vinculación con semilla 0 y el criterio de elegibilidad base. Los tres métodos se evalúan con la misma función de costo.
 
 \subsection{E1: Comparación principal}
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/metricas_clave.pdf}
 \caption{Indicadores principales del escenario base.}
 \label{fig:metricas}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/comparacion}
@@ -800,55 +784,34 @@ El flujo cubre los 127 cupos, igual que el proceso manual (el greedy deja \gCubi
 
 La Figura~\ref{fig:actores} resume el equilibrio: el flujo consigue las menores penalizaciones para el estudiante y la asignatura, manteniendo la del profesor por debajo de la del proceso manual. A diferencia del greedy, además alcanza la cobertura completa de las 127 unidades.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=0.66\textwidth]{figuras/actores.pdf}
 \caption{Penalización media de cada actor por método (más bajo es mejor).}
 \label{fig:actores}
 \end{figure}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.6\textwidth]{figuras/carga_alumnos.pdf}
-\caption{Cantidad de alumnos según el número de ayudantías asignadas.}
-\label{fig:carga}
-\end{figure}
-
-La distribución de carga (Figura~\ref{fig:carga}) es parecida en los tres métodos: sin costos de carga, el reparto lo controla solo el tope de 3. El experimento E7 muestra el efecto de cambiarlo.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{figuras/prioridades.pdf}
-\caption{Distribución de las asignaciones según la posición en el ranking del profesor (arriba, completado con el orden por defecto) y en la lista de preferencias del alumno (abajo).}
-\label{fig:prioridades}
-\end{figure}
+La distribución de carga (alumnos con 1, 2 y 3 ayudantías, Tabla~\ref{tab:comparacion}) es parecida en los tres métodos: sin costos de carga, el reparto lo controla solo el tope de 3. El experimento E7 muestra el efecto de cambiarlo.
 
 \subsection{La solución vista como grafo}
 
 La Figura~\ref{fig:grafo} muestra el subgrafo de la ayudantía de cátedra de \casoSigla, el curso con postulaciones a cátedra donde más difieren el proceso manual y el flujo. Cada línea es una arista de postulación; las gruesas llevan flujo. Junto a cada alumno se indica cuántas ayudantías recibe en \emph{todo} el proceso.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/solucion_grafo.pdf}
-\caption{Solución para la cátedra de \casoSigla. El proceso manual da el grupo G01 a P071, primero del profesor, que termina con tres ayudantías. El flujo se lo da a P117, segundo del profesor, y P071 queda con dos. Los bloques horarios corresponden al emparejamiento de la semilla 0.}
+\caption{Solución para la cátedra de \casoSigla. El proceso manual da el grupo G01 a P071, primero del profesor, que termina con tres ayudantías. El flujo se lo da a P117, segundo del profesor, y P071 queda con dos. Los bloques horarios corresponden a la vinculación de la semilla 0.}
 \label{fig:grafo}
 \end{figure}
 
-El caso ilustra el argumento de la §6.9 de la Entrega 1 con datos reales: decidir \casoSigla{} de forma aislada no permite ver que el mismo alumno estaba comprometido en otros cursos. El flujo resuelve todos los cursos a la vez.
-
-\begin{figure}[H]
-\centering
-\includegraphics[width=\textwidth]{figuras/horario.pdf}
-\caption{Ayudantías y laboratorios ofertados por bloque (izquierda) y ayudantes con bloque asignados por el flujo (derecha). Los correctores usan el bloque ficticio y no aparecen.}
-\label{fig:horario}
-\end{figure}
+El caso ilustra con datos reales por qué hace falta un modelo global: decidir \casoSigla{} de forma aislada no permite ver que el mismo alumno estaba comprometido en otros cursos. El flujo resuelve todos los cursos a la vez.
 
 \subsection{E2: Toda la oferta académica}
 \label{sec:res-oferta}
 
 Si se exige un ayudante para cada unidad de la oferta (\ofCupos{} cupos), el flujo cubre \ofFlujo{} (\ofFlujoPct\,\%), el greedy \ofGreedy{} y el proceso manual \ofHist. De los \ofSinCubrir{} cupos sin cubrir, \textbf{\ofSinPost{} no tienen ningún postulante} (Figura~\ref{fig:oferta}), incluidos \ofSinPostLab{} laboratorios. Una respuesta de la encuesta señala dificultades de acceso de los profesores de laboratorio a la plataforma, lo que podría contribuir a explicar esta situación. En este escenario el flujo asigna a \ofNoRank{} postulantes que el profesor no rankeó, ubicados con el orden por defecto; sin ellos se cubrirían \capSinRankOf{} unidades en lugar de \capBaseOf{} (E7).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/oferta.pdf}
 \caption{Estado de las unidades de la oferta CIT en la solución del flujo (izquierda) y cursos con unidades sin postulantes (derecha).}
@@ -857,32 +820,32 @@ Si se exige un ayudante para cada unidad de la oferta (\ofCupos{} cupos), el flu
 
 Este resultado marca el límite de cualquier método de asignación: \textbf{el déficit de cobertura se debe a la oferta de postulantes, no a la forma de asignar}. La falta de postulantes explica \ofSinPost{} de las \ofSinCubrir{} unidades sin cubrir. La restante, una cátedra de CIT3203, tiene un único postulante, que ya cubre el otro grupo de CIT3203 en el mismo bloque. Como el flujo es igual al flujo máximo (E6), ninguna asignación podría cubrir más unidades. Coincide con lo que señaló el Secretario: ``en esos cursos de fin de carrera hay poca demanda''.
 
-\subsection{E3: Robustez frente al emparejamiento}
+\subsection{E3: Robustez frente a la vinculación sección--grupo}
 \label{sec:res-robustez}
 
-Se resolvió el escenario base con 100 emparejamientos distintos entre secciones reconstruidas y grupos reales (Figura~\ref{fig:robustez}, Tabla~\ref{tab:robustez}). En todos ellos el flujo obtiene el 100\,\% de cobertura, cero topes y un solo no elegible; las penalizaciones de cada actor varían en unas dos centésimas. \textbf{Los indicadores principales se mantuvieron estables en los 100 emparejamientos evaluados.} Este resultado no permite establecer su sensibilidad frente a otras particiones factibles de las postulaciones, porque la partición de secciones se mantuvo fija. Tampoco mide la robustez frente a cambios reales en las postulaciones, los horarios o los cupos, que requerirían datos de otros semestres. En cambio, la asignación manual tendría entre 0 y 4 topes horarios según cuál sea el emparejamiento real.
+En este experimento, una \textbf{vinculación} \emph{no} es una asignación de ayudantes. Es la correspondencia entre las secciones reconstruidas a partir de los datos anonimizados y los grupos reales de la programación académica (Sección~\ref{sec:unidades}); de ella depende qué bloque horario tiene cada sección y, por lo tanto, qué topes horarios existen. Como esa correspondencia no se puede conocer con los datos anonimizados, se resolvió el escenario base con 100 vinculaciones distintas, elegidas al azar, y para cada una se calculó la asignación de ayudantes con el modelo (Figura~\ref{fig:robustez}, Tabla~\ref{tab:robustez}). En todas ellas el flujo obtiene el 100\,\% de cobertura, cero topes y un solo no elegible; las penalizaciones de cada actor varían en unas dos centésimas. \textbf{Los indicadores principales se mantuvieron estables en las 100 vinculaciones evaluadas.} Este resultado no permite establecer su sensibilidad frente a otras particiones factibles de las postulaciones, porque la partición de secciones se mantuvo fija. Tampoco mide la robustez frente a cambios reales en las postulaciones, los horarios o los cupos, que requerirían datos de otros semestres. En cambio, la asignación manual tendría entre 0 y 4 topes horarios según cuál sea la vinculación real.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/robustez.pdf}
-\caption{Resultados sobre 100 emparejamientos. Cada punto es un emparejamiento; la línea negra es la media.}
+\caption{Resultados sobre 100 vinculaciones. Cada punto es una vinculación; la línea negra es la media.}
 \label{fig:robustez}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/robustez}
-\caption{Media [mínimo--máximo] sobre 100 emparejamientos (sin intervalo cuando el valor es constante).}
+\caption{Media [mínimo--máximo] sobre 100 vinculaciones (sin intervalo cuando el valor es constante).}
 \label{tab:robustez}
 \end{table}
 
 \subsection{E4: Selección de los pesos $a$, $b$, $c$}
 \label{sec:res-pesos}
 
-Se resolvió el escenario base para las \pesosN{} proporciones $a : b : c$ del triángulo con paso 0,1 (manteniendo $d = \pesoD$ y reescalando para que $a + b + c + d = 1$), promediando cada una sobre \pesosSemillas{} emparejamientos. La cobertura es 100\,\% en todas, porque el criterio lexicográfico la protege; lo que cambia es quién obtiene su primera opción (Figura~\ref{fig:pesos}). Cada vértice favorece a un actor a costa de los otros dos: en el vértice del profesor (proporción $1 : 0 : 0$; pesos efectivos $a = 0{,}4$, $b = c = 0$), $\bar P^O$ es mínimo pero $\bar P^E$ y $\bar P^A$ son altos.
+Se resolvió el escenario base para las \pesosN{} proporciones $a : b : c$ del triángulo con paso 0,1 (manteniendo $d = \pesoD$ y reescalando para que $a + b + c + d = 1$), promediando cada una sobre \pesosSemillas{} vinculaciones. La cobertura es 100\,\% en todas, porque el criterio lexicográfico la protege; lo que cambia es quién obtiene su primera opción (Figura~\ref{fig:pesos}). Cada vértice favorece a un actor a costa de los otros dos: en el vértice del profesor (proporción $1 : 0 : 0$; pesos efectivos $a = 0{,}4$, $b = c = 0$), $\bar P^O$ es mínimo pero $\bar P^E$ y $\bar P^A$ son altos.
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/pesos.pdf}
 \caption{Penalización media de cada actor y distancia al ideal sobre el triángulo de pesos (vértices: $a$ profesor, $b$ estudiante, $c$ asignatura). Más claro es mejor. $\circ$: compromiso libre; $\square$: compromiso con la jerarquía del Secretario.}
@@ -897,7 +860,7 @@ Para elegir un punto se aplicó programación de compromiso~\cite{zeleny1982}: c
 El ideal y el anti-ideal de cada actor son el mínimo y el máximo observados de su penalización media sobre las \pesosN{} proporciones (Tabla~\ref{tab:ideal-nadir}). El anti-ideal no coincide con ningún vértice del triángulo, por lo que no puede leerse en la Tabla~\ref{tab:pesos}.
 
 % cifras transcritas a mano desde salidas/resultados.xlsx, hoja "E4 pesos (triángulo)"
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabular}{lrr}
@@ -909,7 +872,7 @@ Estudiante ($\bar P^E$) & 0,143 & 0,431 \\
 Asignatura ($\bar P^A$) & 0,087 & 0,370 \\
 \bottomrule
 \end{tabular}
-\caption{Ideal y anti-ideal de cada actor en el triángulo de pesos (media sobre \pesosSemillas{} emparejamientos).}
+\caption{Ideal y anti-ideal de cada actor en el triángulo de pesos (media sobre \pesosSemillas{} vinculaciones).}
 \label{tab:ideal-nadir}
 \end{table}
 
@@ -920,11 +883,11 @@ La condición de jerarquía no cambia la normalización: solo restringe la búsq
 \end{itemize}
 Se adoptó el \textbf{compromiso con jerarquía} como proporción por defecto; con $d = \pesoD$ los pesos efectivos son $a/b/c = \pesoA/\pesoB/\pesoC$. La Tabla~\ref{tab:pesos} sirve al Secretario como menú: muestra cuánto gana cada actor y cuánto cede en cada extremo.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \resizebox{\textwidth}{!}{\input{tablas/pesos}}
-\caption{Configuraciones de referencia (proporciones $a : b : c$; media sobre \pesosSemillas{} emparejamientos). ``Top 3 prof.'': asignaciones dentro de los tres primeros del profesor.}
+\caption{Configuraciones de referencia (proporciones $a : b : c$; media sobre \pesosSemillas{} vinculaciones). ``Top 3 prof.'': asignaciones dentro de los tres primeros del profesor.}
 \label{tab:pesos}
 \end{table}
 
@@ -933,14 +896,14 @@ Se adoptó el \textbf{compromiso con jerarquía} como proporción por defecto; c
 
 Se probaron cinco umbrales de elegibilidad (promedio mínimo / nota mínima del ramo) y once modos: excluir, dos pasadas, penalizar con $d \in \{0{,}05; 0{,}1; 0{,}2; 0{,}3; 0{,}4; 0{,}5; 0{,}6; 0{,}8\}$ (manteniendo la proporción $a : b : c$ y reescalando para que la suma siga siendo 1) y sin criterio ($d = 0$).
 
-\begin{figure}[H]
+\begin{figure}[htbp]
 \centering
 \includegraphics[width=\textwidth]{figuras/no_elegibles.pdf}
 \caption{Cobertura y no elegibles asignados por umbral y modo (de más flexible, claro, a más estricto, oscuro).}
 \label{fig:no-elegibles}
 \end{figure}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/no_elegibles}
@@ -948,7 +911,7 @@ Se probaron cinco umbrales de elegibilidad (promedio mínimo / nota mínima del 
 \label{tab:no-elegibles}
 \end{table}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \resizebox{\textwidth}{!}{\input{tablas/umbrales}}
@@ -963,23 +926,23 @@ Los resultados muestran tres comportamientos:
     \item \textbf{Penalizar} recorre todo el rango entre ambos extremos según $d$: con $d = 0{,}05$ entran \nePenChicoNo{} no elegibles, con $d = 0{,}3$ entran \nePenMedioNo{} y sin criterio \neSinCritNo; con $d = 0{,}6$, \nePenGrandeNo, el mínimo.
 \end{itemize}
 
-\paragraph{Elección de $d$.} Para fijar el valor por defecto se midió, para cada $d$ y cada umbral, cuántos no elegibles usa el flujo \emph{por sobre el mínimo necesario}, tomando el peor caso entre 5 emparejamientos (Tabla~\ref{tab:exceso-d}). En ningún caso se perdió cobertura respecto de las dos pasadas.
+\paragraph{Elección de $d$.} Para fijar el valor por defecto se midió, para cada $d$ y cada umbral, cuántos no elegibles usa el flujo \emph{por sobre el mínimo necesario}, tomando el peor caso entre 5 vinculaciones (Tabla~\ref{tab:exceso-d}). En ningún caso se perdió cobertura respecto de las dos pasadas.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/exceso_d}
-\caption{No elegibles asignados por sobre el mínimo necesario, peor caso en 5 emparejamientos, por valor de $d$ (filas) y umbral promedio / nota (columnas). 0 significa que no se usaron no elegibles adicionales a los necesarios para alcanzar la cobertura obtenida, considerando conjuntamente todas las restricciones.}
+\caption{No elegibles asignados por sobre el mínimo necesario, peor caso en 5 vinculaciones, por valor de $d$ (filas) y umbral promedio / nota (columnas). 0 significa que no se usaron no elegibles adicionales a los necesarios para alcanzar la cobertura obtenida, considerando conjuntamente todas las restricciones.}
 \label{tab:exceso-d}
 \end{table}
 
-Desde $d = \neDCritico$ el exceso es cero en todos los umbrales y emparejamientos evaluados: en esos casos no se usaron no elegibles adicionales a los necesarios para alcanzar la cobertura obtenida, considerando conjuntamente todas las restricciones de asignación. Esto no significa que cada unidad asignada a un no elegible careciera de candidatos elegibles: estos pueden ser necesarios en otras unidades. Es un resultado empírico; la garantía formal de usar el mínimo la da el modo de dos pasadas (Sección~\ref{sec:algoritmo}). Se adoptó $d = \pesoD$, el \textbf{menor} valor con esa propiedad, porque deja el mayor peso posible a las tres preferencias. Reproduce la regla del Secretario (``tengo tres no elegibles, [...] pa' adentro un no elegible'', pero ``si me hubiera postulado un elegible, tengo que hablar de elegible'') y, si quiere más flexibilidad, basta con bajar $d$ en \texttt{parametros.json}; la tabla muestra cuántos no elegibles adicionales implicaría cada valor. Los modos dos pasadas y excluir quedan disponibles como alternativas estrictas.
+Desde $d = \neDCritico$ el exceso es cero en todos los umbrales y vinculaciones evaluadas: en esos casos no se usaron no elegibles adicionales a los necesarios para alcanzar la cobertura obtenida, considerando conjuntamente todas las restricciones de asignación. Esto no significa que cada unidad asignada a un no elegible careciera de candidatos elegibles: estos pueden ser necesarios en otras unidades. Es un resultado empírico; la garantía formal de usar el mínimo la da el modo de dos pasadas (Sección~\ref{sec:algoritmo}). Se adoptó $d = \pesoD$, el \textbf{menor} valor con esa propiedad, porque deja el mayor peso posible a las tres preferencias. Reproduce la regla del Secretario (``tengo tres no elegibles, [...] pa' adentro un no elegible'', pero ``si me hubiera postulado un elegible, tengo que hablar de elegible'') y, si quiere más flexibilidad, basta con bajar $d$ en \texttt{parametros.json}; la tabla muestra cuántos no elegibles adicionales implicaría cada valor. Los modos dos pasadas y excluir quedan disponibles como alternativas estrictas.
 
 El umbral base de \elegPromMin{} es el más exigente de los probados que mantiene la cobertura con a lo más un no elegible; con 5,2 o 5,4 de promedio hacen falta 9 y 16.
 
 \subsection{E6: Verificación del criterio lexicográfico}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \input{tablas/lexicografico}
@@ -992,7 +955,7 @@ En los tres escenarios de cupos, el flujo del SSP coincide con el flujo máximo 
 \subsection{E7: Capacidades}
 \label{sec:res-capacidades}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \resizebox{\textwidth}{!}{\input{tablas/capacidades}}
@@ -1017,7 +980,7 @@ En los tres escenarios de cupos, el flujo del SSP coincide con el flujo máximo 
 
 \paragraph{Limitaciones.}
 \begin{itemize}
-    \item El emparejamiento entre secciones reconstruidas y grupos reales es un supuesto. En los 100 emparejamientos evaluados en E3, los indicadores principales se mantuvieron estables; esto no demuestra robustez frente a otras particiones posibles ni frente a datos de otros semestres.
+    \item La vinculación entre secciones reconstruidas y grupos reales es un supuesto. En las 100 vinculaciones evaluadas en E3, los indicadores principales se mantuvieron estables; esto no demuestra robustez frente a otras particiones posibles ni frente a datos de otros semestres.
     \item No se consideran los topes con los ramos propios del alumno (supuesto 3).
     \item La elegibilidad se calcula con umbrales de notas; el dato oficial puede cargarse a mano en la plantilla.
     \item Los pesos recomendados son sintéticos: resultan de un criterio de compromiso, no de una calibración con el Secretario.
@@ -1026,11 +989,12 @@ En los tres escenarios de cupos, el flujo del SSP coincide con el flujo máximo 
 \end{itemize}
 
 % =====================================================================
-\section{Conclusiones y trabajo futuro}
+\section{Conclusiones y recomendaciones}
+\label{sec:conclusiones}
 
-Se implementó y evaluó el modelo de flujo máximo de costo mínimo propuesto en la Entrega 1, con datos reales del semestre. La Tabla~\ref{tab:cumplimiento} contrasta la situación actual con el resultado obtenido para cada objetivo, y distingue lo que es una \emph{garantía} del método (vale para cualquier dato) de lo que es un resultado \emph{empírico} de los datos de 2026-2.
+Se construyó, evaluó y desplegó como aplicación web un selector de ayudantes basado en un modelo de flujo máximo de costo mínimo, con los datos reales del semestre 2026-2. La Tabla~\ref{tab:cumplimiento} contrasta la situación actual con el resultado obtenido para cada objetivo, y distingue lo que es una \emph{garantía} del método (vale para cualquier dato) de lo que es un resultado \emph{empírico} de los datos de 2026-2.
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{2.6cm}}
@@ -1038,7 +1002,7 @@ Se implementó y evaluó el modelo de flujo máximo de costo mínimo propuesto e
 \textbf{Obj.} & \textbf{Indicador} & \textbf{Situación actual} & \textbf{Modelo (escenario base)} & \textbf{Respaldo} \\
 \midrule
 Principal & Tiempo y forma de obtener la asignación & $\sim$1 día de ajustes manuales & $\sim$0,1 s, reproducible, con parámetros registrados & Empírico \\
-OE1 & Violaciones de restricciones duras & 0 excesos del tope, 3 topes horarios entre ayudantías & 0 en todos los escenarios y emparejamientos (E1, E3), entre ayudantías con bloque conocido; las unidades sin bloque conocido requieren validación manual (por ejemplo, los dos laboratorios de CIT2108 asignados a P026) & Garantía (capacidades), condicionada a los bloques conocidos \\
+OE1 & Violaciones de restricciones duras & 0 excesos del tope, 3 topes horarios entre ayudantías & 0 en todos los escenarios y vinculaciones (E1, E3), entre ayudantías con bloque conocido; las unidades sin bloque conocido requieren validación manual (por ejemplo, los dos laboratorios de CIT2108 asignados a P026) & Garantía (capacidades), condicionada a los bloques conocidos \\
 OE2 & Peso explícito de cada actor & implícito & $a/b/c = \pesoA/\pesoB/\pesoC$, elegidos con E4 & Empírico (E4) \\
 OE3 & Cobertura (127 unidades) & 100\,\% & 100\,\%, igual al flujo máximo (E6) & Garantía (T2, T3) \\
 OE4 & No elegibles asignados & \hNoEleg, decididos a mano & \fNoEleg, el mínimo necesario, y listados (E5) & Garantía en dos pasadas; empírico con $d$ \\
@@ -1049,7 +1013,28 @@ OE5 & Métricas y comparación & no existían & 3 métodos, 7 experimentos & Emp
 \label{tab:cumplimiento}
 \end{table}
 
-Como continuación se proponen:
+\subsection{Conclusiones}
+
+\begin{itemize}
+    \item \textbf{El problema es de asignación global, no de selección por curso.} Dos de cada tres postulantes piden más ayudantías de las que pueden recibir y los mismos alumnos son los preferidos de varios profesores. Decidir unidad por unidad obliga a corregir después; el flujo considera todas las unidades a la vez y por eso evita los conflictos en lugar de repararlos (E1, Figura~\ref{fig:grafo}).
+    \item \textbf{El modelo iguala la cobertura del proceso manual y mejora todo lo demás.} Cubre las 127 unidades, sin topes horarios (\hChoques{} en el manual), con \fNoEleg{} no elegible (\hNoEleg{} en el manual), y mejora la posición de los alumnos y el mérito de los asignados. Lo que cede es parte de la primera preferencia del profesor, un efecto explícito de los pesos y ajustable por el usuario (E4).
+    \item \textbf{La cobertura está garantizada por el método, no por los datos.} El algoritmo entrega siempre el flujo máximo (E6), y las reglas son capacidades que no pueden violarse. Los resultados se mantuvieron en las 100 vinculaciones sección--grupo evaluadas (E3).
+    \item \textbf{El déficit de cobertura de la oferta completa se debe a falta de postulantes.} Si cada unidad CIT exigiera un ayudante, \ofSinPost{} de las \ofSinCubrir{} unidades sin cubrir no tienen ningún postulante (E2): ningún método de asignación podría cubrirlas.
+    \item \textbf{El producto es usable hoy.} La aplicación web resuelve el semestre en una fracción de segundo con los datos reales, deja los casos dudosos al Secretario y registra los criterios usados.
+\end{itemize}
+
+\subsection{Recomendaciones al Secretario Académico}
+
+\begin{enumerate}
+    \item \textbf{Usar el selector como punto de partida en el próximo proceso de asignación.} En lugar de construir la asignación unidad por unidad, cargar las postulaciones y la programación, revisar la asignación propuesta y concentrar el trabajo manual en la pestaña \emph{Decisión manual}.
+    \item \textbf{Partir de los pesos recomendados y ajustarlos explícitamente.} La proporción $4 : 3 : 3$ (profesor, estudiante, mérito) con $d = \pesoD$ respeta la jerarquía declarada por el Secretario; si los profesores reclaman por su primera preferencia, la Tabla~\ref{tab:pesos} muestra cuánto se gana y cuánto se cede al subir $a$.
+    \item \textbf{Evaluar un tope de 2 ayudantías por alumno.} Con 2 se cubren igualmente las 127 unidades y la asignación se reparte entre \capDosAlumnos{} alumnos, sin nadie con 3 (E7). Es coherente con el objetivo de ``democratizar el acceso a las ayudantías'' y con la preferencia del Secretario (``ojalá que todos tengan 2'').
+    \item \textbf{Pedir que la plataforma exporte la sección, el horario y la elegibilidad oficial.} Eliminaría la reconstrucción de secciones y el supuesto de vinculación, las dos principales fuentes de incertidumbre del análisis, y la carga manual de la elegibilidad.
+    \item \textbf{Fomentar la postulación en laboratorios y cursos de fin de carrera.} Son la mayoría de las \ofSinPost{} unidades sin postulantes; asegurar que los profesores de laboratorio tengan acceso a la plataforma es una medida inmediata.
+    \item \textbf{Publicar el criterio de selección.} Los parámetros usados en cada proceso quedan registrados en el Excel de resultados; publicarlos responde a la demanda de transparencia de los postulantes.
+\end{enumerate}
+
+\subsection{Trabajo futuro}
 
 \begin{enumerate}
     \item \textbf{Calibración de los pesos con el Secretario Académico}, usando la Tabla~\ref{tab:pesos} como menú y, si es posible, sus decisiones de semestres anteriores para estimar los pesos que mejor las reproducen.
@@ -1157,7 +1142,7 @@ McGraw-Hill, 1982.
 \section{Parámetros (\texttt{parametros.json})}
 \label{sec:anexo-param}
 
-\begin{table}[H]
+\begin{table}[htbp]
 \centering
 \small
 \begin{tabularx}{\textwidth}{l l >{\raggedright\arraybackslash}X}
@@ -1174,13 +1159,51 @@ $d$ (no elegible) & \pesoD & Menor valor que no usa más no elegibles que los ne
 \texttt{modo\_no\_elegibles} & \texttt{penalizar} & Usa $d$; \texttt{excluir} no los toma en cuenta; \texttt{dos\_pasadas} (E5) \\
 \texttt{archivo\_elegibilidad} & ninguno & Plantilla exportada por \texttt{main.py} \\
 \texttt{externas} & vacío & Ayudantías en otros departamentos (entrada del usuario) \\
-\texttt{semilla} & 0 & Emparejamiento sección--grupo (E3) \\
+\texttt{semilla} & 0 & Vinculación sección--grupo (E3) \\
 \bottomrule
 \end{tabularx}
 \caption{Parámetros por defecto. Todos se editan a mano en \texttt{parametros.json}; el programa valida que $a + b + c + d = 1$.}
 \end{table}
 
+\section{Evolución del modelo desde la propuesta inicial}
+\label{sec:cambios}
+
+Este anexo resume cómo evolucionó el modelo desde la propuesta inicial del proyecto (Entrega 1). La estructura se mantiene: red $S \to E \to H \to C \to T$, capacidades para las restricciones duras, costos para las preferencias y objetivo lexicográfico (primero cobertura, después preferencias). Lo que cambió es la \textbf{dirección del diseño}: se adoptó el principio de que \emph{toda regla institucional es una capacidad o parte de la estructura de la red y el único costo es la preferencia de adjudicación}, y se precisaron los elementos que la Entrega 1 dejaba abiertos a partir del levantamiento del proceso (Sección~\ref{sec:levantamiento}), la forma real de los datos (Sección~\ref{sec:datos}) y la evidencia experimental (Sección~\ref{sec:resultados}). La Tabla~\ref{tab:cambios} resume los cambios; la justificación de cada uno está en las secciones del cuerpo indicadas en la última columna. A continuación se justifica el principio de diseño principal.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.5cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X l}
+\toprule
+\textbf{Elemento} & \textbf{Propuesta (Entrega 1)} & \textbf{Modelo final} & \textbf{Evidencia} \\
+\midrule
+Usuario, problema, objetivos & genéricos, sin cifras & reescritos con la entrevista y los datos 2026-2 & §\ref{sec:usuario}--\ref{sec:objetivos} \\
+Literatura & descriptiva & justifica modelo, algoritmo y elección de pesos & §\ref{sec:literatura} \\
+Algoritmo & Ford--Fulkerson; ``extender hacia MCMF'' & Successive Shortest Paths propio & E6, pruebas \\
+Principio de diseño & duras en capacidades, blandas en costos (varios costos posibles) & duras en capacidades; \textbf{un solo costo}, en $H \to C$ & pruebas \\
+Arista $S \to E_i$ & $c = k_i$ & $c = \max(0,\, 3 - \text{externas}_i)$, costo 0 & E7 \\
+Capa $H$ & bloques en que el alumno está disponible & bloques de sus postulaciones + bloque ficticio de corrección & E7 \\
+Nodo $C_j$ & ``curso, sección o cupo'' & grupo de ayudantía o laboratorio; una arista a $T$ por cupo & §\ref{sec:unidades} \\
+Costo & $\alpha P^E + \beta P^P$, sin definir & $aP^O + bP^E + cP^A + d\,[\text{no eleg.}]$, rankings normalizados, suma 1 & E4, E5 \\
+Elegibilidad & restricción dura & excluir, o considerar con relevancia graduable ($d$) & E5 \\
+Ranking faltante & no previsto & orden por defecto por notas & E7 \\
+Restricciones blandas & preferencias, experiencia, rendimiento, afinidad, distribución & preferencias del profesor y del alumno, rendimiento ($P^A$); distribución como capacidad & E4, E7 \\
+Secciones & conocidas & reconstruidas desde los datos & §\ref{sec:reconstruccion} \\
+Robustez & -- & análisis sobre 100 vinculaciones & E3 \\
+\bottomrule
+\end{tabularx}
+\caption{Resumen de cambios respecto de la propuesta inicial (Entrega 1).}
+\label{tab:cambios}
+\end{table}
+
+\paragraph{Un solo costo: toda regla institucional es una capacidad.}
+La Entrega 1 representaba las restricciones duras con capacidades y dejaba abierto representar con costos varias restricciones blandas, entre ellas la ``distribución equilibrada de las ayudantías''. Luego se adoptó un principio más estricto: \textbf{lo que es una regla} (máximo de ayudantías, una ayudantía por bloque, cupos, corrección fuera de horario) \textbf{es una capacidad}, y \textbf{lo que es una preferencia} es el único costo, en la arista de postulación $H \to C$. Todas las demás aristas tienen costo 0.
+
+\emph{Justificación.} Una regla expresada como capacidad no puede violarse ni ``negociarse'' contra una preferencia, y es fácil de explicar a profesores y alumnos (``nadie recibe más de 3''). Un costo en otra arista mezclaría reglas con preferencias y haría que el resultado dependiera de calibrar constantes sin respaldo en los datos. Se consideró la alternativa de repartir ayudantías con costos crecientes en $S \to E_i$, y se descartó: el reparto es una regla institucional (``ojalá que todos tengan 2'') y se logra directamente con la capacidad. El experimento E7 muestra que con $c(S, E_i) = 2$ se cubren igual los 127 cupos y la asignación se reparte entre \capDosAlumnos{} alumnos, sin nadie con 3; con la norma vigente de 3, entre \fAlumnos.
+
 \section{Reproducibilidad}
+
+La aplicación está desplegada en \urlApp{} y el código en \urlRepo. La asignación completa del escenario base (127 asignaciones, con identificadores anónimos) se consulta en la pestaña \emph{Asignación} de la aplicación o en la hoja del mismo nombre de \texttt{salidas/asignacion.xlsx}. Para ejecutar la aplicación localmente o reproducir los resultados:
 
 \begin{verbatim}
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -1189,15 +1212,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python main.py --cupos oferta           # toda la oferta
 .venv/bin/python experimentos.py                  # E1-E7 -> salidas/resultados.xlsx
 .venv/bin/python informe/generar_figuras.py       # figuras, tablas y cifras
-.venv/bin/python -m pytest tests                  # 31 pruebas
+.venv/bin/streamlit run app.py                    # app web (localhost:8501)
+.venv/bin/python -m pytest tests                  # 37 pruebas
 \end{verbatim}
-
-\section{Asignación propuesta}
-
-La Tabla~\ref{tab:anexo} lista la asignación completa del escenario base, con identificadores anónimos. ``R. prof.'' es la posición en el ranking del profesor (con * si se completó con el orden por defecto), ``P. alum.'' la prioridad del alumno y ``Eleg.'' si cumple el criterio de elegibilidad.
-
-{\small
-\input{tablas/anexo_asignacion}
-}
 
 \end{document}

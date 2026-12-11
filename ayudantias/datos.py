@@ -26,12 +26,32 @@ COLUMNAS = {
     "Estado": "estado",
 }
 
+# columnas que pueden faltar en un semestre nuevo: sin "Estado" (aún no se asigna) o
+# sin "Ranking del profesor" (los profesores todavía no rankean)
+OPCIONALES = ("Ranking del profesor", "Estado")
+COLUMNAS_OFERTA = ("Asignatura", "Nombre Asig.", "Sección", "Descrip. Evento", "Horario", "Profesor")
+
 DIAS = ["Lu", "Ma", "Mi", "Ju", "Vi"]
 BLOQUES_POR_DIA = 7
 
 
+def _faltantes(df, columnas, archivo):
+    faltan = [c for c in columnas if c not in df.columns]
+    if faltan:
+        raise ValueError(f"Al archivo de {archivo} le faltan las columnas: {', '.join(faltan)}. "
+                         f"Debe tener el mismo formato que el del semestre 2026-2.")
+
+
 def cargar_postulaciones(ruta):
-    df = pd.read_excel(ruta).rename(columns=COLUMNAS)
+    df = pd.read_excel(ruta)
+    _faltantes(df, [c for c in COLUMNAS if c not in OPCIONALES], "postulaciones")
+    if df.empty:
+        raise ValueError("El archivo de postulaciones no tiene filas.")
+    for c in OPCIONALES:
+        if c not in df.columns:
+            df[c] = None
+    df = df.rename(columns=COLUMNAS)
+    df["prio_profe"] = pd.to_numeric(df["prio_profe"], errors="coerce")
     df["elegido_historico"] = df["estado"].eq("Elegido")
     df = df.reset_index(names="id_postulacion")
     df["seccion"] = reconstruir_secciones(df)
@@ -150,7 +170,10 @@ def cargar_oferta(ruta, prefijo="CIT"):
     - Laboratorio: un ayudante por evento LABORATORIO. Bloque = el del laboratorio.
     """
     h = pd.read_excel(ruta).dropna(how="all")
-    h = h[h["Asignatura"].str.startswith(prefijo)].copy()
+    _faltantes(h, COLUMNAS_OFERTA, "programación académica")
+    h = h[h["Asignatura"].astype(str).str.startswith(prefijo)].copy()
+    if h.empty:
+        raise ValueError(f"La programación académica no tiene asignaturas {prefijo}.")
     h["evento"] = h["Descrip. Evento"].str.replace(r"\s*\d+$", "", regex=True)
     filas = []
     for sigla, g in h.groupby("Asignatura"):
@@ -188,7 +211,7 @@ def _vincular_oferta(sec, oferta, semilla):
     """Empareja secciones reconstruidas con unidades reales del mismo (sigla, tipo).
 
     Los datos anonimizados no permiten saber qué sección reconstruida es qué
-    grupo real, así que el emparejamiento es aleatorio (reproducible con
+    grupo real, así que la vinculación es aleatoria (reproducible con
     `semilla`); el análisis de robustez repite el modelo con muchas semillas.
     """
     rng = random.Random(semilla)

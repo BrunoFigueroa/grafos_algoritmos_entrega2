@@ -1,6 +1,6 @@
-"""Robustez frente al emparejamiento sección reconstruida <-> grupo real.
+"""Robustez frente a la vinculación sección reconstruida <-> grupo real.
 
-El emparejamiento no es identificable con los datos anonimizados, así que se
+La vinculación no es identificable con los datos anonimizados, así que se
 resuelve el modelo para muchas semillas y se reporta la distribución de cada
 métrica por método.
 """

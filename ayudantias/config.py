@@ -34,7 +34,7 @@ class Parametros:
 
     # --- Otros datos de entrada ---
     externas: dict[str, int] = field(default_factory=dict)  # alumno -> ayudantías en otros deptos.
-    semilla: int = 0                  # emparejamiento sección reconstruida <-> grupo real
+    semilla: int = 0                  # vinculación sección reconstruida <-> grupo real
 
     def __post_init__(self):
         self.validar()

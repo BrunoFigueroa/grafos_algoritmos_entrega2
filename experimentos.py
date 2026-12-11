@@ -2,7 +2,7 @@
 
   E1  Comparación principal: manual vs greedy vs flujo (parámetros de parametros.json)
   E2  Toda la oferta académica CIT
-  E3  Robustez frente al emparejamiento sección <-> grupo real
+  E3  Robustez frente a la vinculación sección <-> grupo real
   E4  Pesos a, b, c sobre el triángulo a + b + c = 1 (selección de pesos)
   E5  No elegibles: umbrales x modo (excluir / dos pasadas / penalizar con d) y elección de d
   E6  Verificación del criterio lexicográfico y tiempos
@@ -119,7 +119,7 @@ def modos(p):
 
 def barrido_d(raw, oferta, p, semillas=range(5)):
     """No elegibles asignados por sobre el mínimo necesario (el de dos pasadas),
-    peor caso sobre varios emparejamientos, para cada umbral y cada d."""
+    peor caso sobre varias vinculaciones, para cada umbral y cada d."""
     filas = []
     for prom, nota in UMBRALES:
         q0 = p.con(promedio_minimo=prom, nota_minima_ramo=nota)
@@ -190,8 +190,8 @@ def capacidades(post, oferta, p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--parametros", default=BASE / "parametros.json")
-    ap.add_argument("--semillas", type=int, default=100, help="emparejamientos (E3)")
-    ap.add_argument("--semillas-pesos", type=int, default=10, help="emparejamientos promediados en E4")
+    ap.add_argument("--semillas", type=int, default=100, help="vinculaciones (E3)")
+    ap.add_argument("--semillas-pesos", type=int, default=10, help="vinculaciones promediados en E4")
     args = ap.parse_args()
     pd.set_option("display.width", 220)
 

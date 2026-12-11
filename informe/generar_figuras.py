@@ -166,13 +166,16 @@ def datos_resumen(post, oferta, sec, p):
         ("Secciones sin ningún ranking del profesor", str(int((g["prio_profe"].count() == 0).sum()))),
         ("Elegidos en el proceso real", num(int(post["elegido_historico"].sum()), 0)),
         ("Cursos CIT en la oferta", num(oferta["sigla"].nunique(), 0)),
-        ("Unidades ofertadas (cátedra / corrector / lab.)",
-         " / ".join(str(oferta["tipo"].value_counts()[t]) for t in ["Cátedra", "Corrector", "Laboratorio"])),
+        ("Unidades ofertadas (todas las de la oferta CIT)", num(len(oferta), 0)),
     ]
     tabla_tex(pd.DataFrame(filas, columns=["Dato", "Valor"]), "datos")
     tipos = post.groupby("tipo").agg(post_=("alumno", "size"), eleg=("elegido_historico", "sum"))
-    tipos = tipos.reset_index().rename(columns={"tipo": "Tipo", "post_": "Postulaciones", "eleg": "Elegidos"})
-    tabla_tex(tipos, "datos_tipo", formatos={"Elegidos": lambda v: str(int(v))})
+    tipos["ofer"] = oferta["tipo"].value_counts().reindex(tipos.index).fillna(0).astype(int)
+    tipos.loc["Total"] = tipos.sum()
+    tipos = tipos.reset_index().rename(columns={"tipo": "Tipo", "post_": "Postulaciones", "eleg": "Elegidos",
+                                                "ofer": "Unidades ofertadas"})
+    entero = lambda v: num(int(v), 0)  # noqa: E731
+    tabla_tex(tipos, "datos_tipo", formatos={c: entero for c in ("Postulaciones", "Elegidos", "Unidades ofertadas")})
     ne = post[~post["elegible"]]
     macros("eleg_info", {
         "elegPromMin": num(p.promedio_minimo), "elegNotaMin": num(p.nota_minima_ramo),
@@ -197,27 +200,51 @@ def situacion_actual(post, oferta, met_hist):
     top3 = set(post.loc[post["prio_profe"] <= 3, "alumno"])
     sec_of = datos.tabla_secciones(post, "oferta", oferta, 0)
     of = sec_of[sec_of["cupos"] > 0]
-    filas = [
-        ("Alumnos que postulan a más de 3 ayudantías (el tope)",
-         f"{(n_post > 3).sum()} de {len(n_post)} ({num(100 * (n_post > 3).mean())} \\%)"),
-        ("Postulaciones del 10 \\% de alumnos que más postula", f"{num(100 * top.sum() / len(post))} \\%"),
-        ("Alumnos que son 1ª prioridad del profesor en más de 3 secciones",
-         f"{(primeros > 3).sum()} (máx. {primeros.max()})"),
-        ("Asignación por defecto (1ª del profesor): alumnos sobre el tope",
-         f"{(carga_def > 3).sum()} (máx. {carga_def.max()} ayudantías)"),
-        ("Postulaciones rechazadas siendo 1ª prioridad del profesor",
-         f"{len(rech_1)} ({(rech_1['prio_alumno'] == 1).sum()} también 1ª del alumno)"),
-        ("Alumnos con ayudantía (proceso manual)", f"{met_hist['alumnos distintos']} de {len(n_post)}"),
-        ("Alumnos sin ayudantía que estaban en el top 3 de algún profesor", str(len(sin_ayud & top3))),
-        ("Alumnos con 3 ayudantías (proceso manual)", str(met_hist["alumnos con 3+"])),
-        ("Asignaciones fuera de la 1ª prioridad del profesor",
-         f"{num(100 - met_hist['% 1a prio profe'])} \\% ({int((elegidos['prio_profe'] > 1).sum())})"),
-        ("Asignados que no cumplen el criterio de elegibilidad", str(met_hist["no elegibles asignados"])),
-        ("Topes horarios entre ayudantías (proceso manual)", str(met_hist["choques horarios"])),
-        ("Unidades de la oferta CIT sin ningún postulante",
-         f"{int((of['postulantes'] == 0).sum())} de {len(of)}"),
+    n_alum, n_eleg = len(n_post), len(elegidos)
+    sin_of = int((of["postulantes"] == 0).sum())
+    grupos = [
+        ("Demanda: postulaciones 2026-2", [
+            ("Alumnos que postulan a más de 3 ayudantías (el tope)", (n_post > 3).sum(), n_alum, "alumnos"),
+            ("Postulaciones del 10 \\% de alumnos que más postula", top.sum(), len(post), "postulaciones"),
+            ("Alumnos que son 1ª prioridad del profesor en más de 3 secciones", (primeros > 3).sum(), n_alum,
+             "alumnos"),
+            ("\\quad Máximo de secciones en que un alumno es 1ª prioridad", primeros.max(), None, None),
+        ]),
+        ("Si cada unidad tomara a la 1ª prioridad de su profesor", [
+            ("Alumnos que quedarían sobre el tope de 3", (carga_def > 3).sum(), carga_def.size,
+             "alumnos asignados"),
+            ("\\quad Máximo de ayudantías de un mismo alumno", carga_def.max(), None, None),
+        ]),
+        ("Resultado del proceso manual", [
+            ("Alumnos con ayudantía", met_hist["alumnos distintos"], n_alum, "alumnos"),
+            ("Alumnos con 3 ayudantías", met_hist["alumnos con 3+"], met_hist["alumnos distintos"],
+             "alumnos con ayudantía"),
+            ("Alumnos sin ayudantía que estaban en el top 3 de algún profesor", len(sin_ayud & top3),
+             len(sin_ayud), "alumnos sin ayudantía"),
+            ("Postulaciones rechazadas siendo 1ª prioridad del profesor", len(rech_1), None, None),
+            ("\\quad de ellas, también 1ª prioridad del alumno", (rech_1["prio_alumno"] == 1).sum(), len(rech_1),
+             "rechazadas"),
+            ("Asignaciones fuera de la 1ª prioridad del profesor", (elegidos["prio_profe"] > 1).sum(), n_eleg,
+             "asignaciones"),
+            ("Asignados que no cumplen el criterio de elegibilidad", met_hist["no elegibles asignados"], n_eleg,
+             "asignaciones"),
+            ("Topes horarios entre ayudantías de un mismo alumno", met_hist["choques horarios"], None, None),
+        ]),
+        ("Oferta", [
+            ("Unidades de la oferta CIT sin ningún postulante", sin_of, len(of), "unidades"),
+        ]),
     ]
-    tabla_tex(pd.DataFrame(filas, columns=["Indicador", "Valor"]), "situacion", alinear="lr")
+    lineas = [r"\begin{tabular}{lrrl}", r"\toprule",
+              r"\textbf{Indicador} & \textbf{Cantidad} & \textbf{\%} & \textbf{Sobre un total de} \\"]
+    for titulo, filas in grupos:
+        lineas += [r"\midrule", rf"\multicolumn{{4}}{{l}}{{\textit{{{titulo}}}}} \\"]
+        for texto, v, total, unidad in filas:
+            pct = f"{num(100 * v / total)}" if total else "--"
+            base = f"{num(int(total), 0)} {unidad}" if total else ""
+            lineas.append(f"{texto} & {num(int(v), 0)} & {pct} & {base} \\\\")
+    lineas += [r"\bottomrule", r"\end{tabular}"]
+    (TAB / "situacion.tex").write_text("\n".join(lineas) + "\n")
+    print("  tabla situacion")
 
     fig, axs = plt.subplots(1, 2, figsize=(ANCHO, 2.5), gridspec_kw={"width_ratios": [1.25, 1]})
     bins = [(1, 1, "1"), (2, 2, "2"), (3, 3, "3"), (4, 5, "4–5"), (6, 10, "6–10"), (11, 20, "11–20"),
@@ -474,7 +501,7 @@ def fig_robustez(post, oferta, p, n=100):
     b = axs[2].bar(hist.index.astype(str), hist.values, color=COLOR["Histórico (manual)"], width=0.6)
     rotular(axs[2], b)
     axs[2].set_title("Topes del manual (frecuencia)")
-    axs[2].set_xlabel(f"topes horarios en {n} emparejamientos")
+    axs[2].set_xlabel(f"topes horarios en {n} vinculaciones")
     axs[2].set_ylim(0, hist.max() * 1.25)
     fig.tight_layout(w_pad=1.5)
     guardar(fig, "robustez")
@@ -660,7 +687,7 @@ def fig_no_elegibles(raw, oferta, p):
                       "$d=0{,}6$: cub.": str(int(g.loc["penalizar d=0.6", "cubiertos"])),
                       "$d=0{,}6$: no eleg.": str(int(g.loc["penalizar d=0.6", "no elegibles asignados"]))})
     tabla_tex(pd.DataFrame(filas), "umbrales", alinear="lrrrrrr")
-    # elección de d: no elegibles por sobre el mínimo necesario (peor caso en 5 emparejamientos)
+    # elección de d: no elegibles por sobre el mínimo necesario (peor caso en 5 vinculaciones)
     ex = experimentos.barrido_d(raw, oferta, p)
     t = ex.reset_index()
     t.columns = ["d"] + [c.replace("/", " / ").replace(".", ",") for c in ex.columns]

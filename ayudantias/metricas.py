@@ -1,4 +1,6 @@
 """Métricas de evaluación (Sección 8 de la Entrega 1, adaptadas al modelo final)."""
+import pandas as pd
+
 from .costos import costo_unitario
 from .modelo import tope
 
@@ -10,7 +12,7 @@ def calcular(asign, secciones, p, horarios=None):
     habilitada = secciones["cupos"].reindex(asign["seccion"]).fillna(0).to_numpy() > 0
     validas = asign[habilitada]
     carga = asign.groupby("alumno").size()
-    topes = carga.index.map(lambda a: tope(a, p))
+    topes = pd.Series([tope(a, p) for a in carga.index], index=carga.index, dtype=int)
     con_bloque = asign[asign["seccion"].isin(horarios)]
     choques = (con_bloque.assign(b=con_bloque["seccion"].map(horarios))
                .groupby(["alumno", "b"]).size())
