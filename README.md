@@ -1,6 +1,6 @@
 # Selector de ayudantes: flujo máximo de costo mínimo
 
-**Aplicación web: https://selector-ayudantes.streamlit.app** · Informe final: [informe/informe_final.pdf](informe/informe_final.pdf)
+**Aplicación web: https://selector-ayudantes-udp-ga.streamlit.app** · Informe final: [informe/informe_final.pdf](informe/informe_final.pdf)
 
 La aplicación web se despliega en Streamlit Community Cloud directamente desde este repositorio (rama `main`,
 archivo `app.py`), así que lo que corre en la web es exactamente este código fuente.
