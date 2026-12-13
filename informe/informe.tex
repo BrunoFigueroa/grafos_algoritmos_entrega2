@@ -10,6 +10,7 @@
 \usepackage{graphicx}
 \usepackage{float}
 \usepackage[section]{placeins} % las figuras no cruzan de sección
+\makeatletter\let\subsectionOrig\subsection\renewcommand\subsection{\FloatBarrier\subsectionOrig}\makeatother % ni de subsección
 \usepackage{caption}
 \usepackage{subcaption}
 
@@ -154,7 +155,9 @@ Su entorno de trabajo es el siguiente:
 
 \subsection{Stakeholders}
 
-\begin{table}[htbp]
+La Tabla~\ref{tab:stakeholders} resume los actores que intervienen en el proceso, qué esperan de la asignación y la evidencia de cada interés.
+
+\begin{table}[H]
 \centering
 \small
 \begin{tabularx}{\textwidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}
@@ -1202,9 +1205,11 @@ La Entrega 1 representaba las restricciones duras con capacidades y dejaba abier
 \emph{Justificación.} Una regla expresada como capacidad no puede violarse ni ``negociarse'' contra una preferencia, y es fácil de explicar a profesores y alumnos (``nadie recibe más de 3''). Un costo en otra arista mezclaría reglas con preferencias y haría que el resultado dependiera de calibrar constantes sin respaldo en los datos. Se consideró la alternativa de repartir ayudantías con costos crecientes en $S \to E_i$, y se descartó: el reparto es una regla institucional (``ojalá que todos tengan 2'') y se logra directamente con la capacidad. El experimento E7 muestra que con $c(S, E_i) = 2$ se cubren igual los 127 cupos y la asignación se reparte entre \capDosAlumnos{} alumnos, sin nadie con 3; con la norma vigente de 3, entre \fAlumnos.
 
 \section{Reproducibilidad}
+\enlargethispage{3\baselineskip}
 
 La aplicación está desplegada en \urlApp{} y el código en \urlRepo. La asignación completa del escenario base (127 asignaciones, con identificadores anónimos) se consulta en la pestaña \emph{Asignación} de la aplicación o en la hoja del mismo nombre de \texttt{salidas/asignacion.xlsx}. Para ejecutar la aplicación localmente o reproducir los resultados:
 
+{\footnotesize\setlength{\topsep}{0pt}
 \begin{verbatim}
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python main.py                          # asignación -> salidas/asignacion.xlsx
@@ -1215,5 +1220,6 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/streamlit run app.py                    # app web (localhost:8501)
 .venv/bin/python -m pytest tests                  # 37 pruebas
 \end{verbatim}
+}
 
 \end{document}

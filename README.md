@@ -25,8 +25,9 @@ Los datos de postulación están anonimizados (`P001`, `P002`, ...).
 1. Abrir la dirección de arriba. Con los datos de 2026-2 ya cargados, la asignación aparece al instante.
 2. En la barra lateral, ajustar los parámetros (pesos del profesor, del estudiante y de la asignatura, penalización
    `d` de los no elegibles, escenario de cupos, tope de ayudantías, umbrales de elegibilidad). El modelo se
-   resuelve de nuevo con cada cambio. En **Avanzado** se pueden cargar otras postulaciones u otra programación con
-   el mismo formato, ayudantías en otros departamentos y la semilla de vinculación sección ↔ grupo.
+   resuelve de nuevo con cada cambio. En **Datos del semestre** (arriba en la barra lateral) se pueden cargar otras
+   postulaciones u otra programación con el mismo formato; en **Avanzado**, las ayudantías en otros
+   departamentos y la semilla de vinculación sección ↔ grupo.
 3. Revisar las pestañas:
    - **Asignación**: ayudante propuesto por unidad, filtrable por curso, tipo y alumno.
    - **Comparación**: métricas del proceso manual, del greedy y del flujo.
